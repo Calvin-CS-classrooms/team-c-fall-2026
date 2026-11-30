@@ -9,15 +9,18 @@ const repository = require("../data");
 
 // --- Derived space metrics -------------------------------------------------
 
-// A space's overall rating is the average star rating of its ratings.
+// Overall rating is calculated as an average because it represents the
+// accumulated opinion of all submitted ratings for the space.
+// The result is rounded to one decimal place for consistent API output.
 function computeOverallRating(ratings) {
   if (!ratings || ratings.length === 0) return 0;
   const total = ratings.reduce((sum, rating) => sum + rating.numStars, 0);
   return Math.round((total / ratings.length) * 10) / 10;
 }
 
-// A space's crowd rating is the most recent crowdRating among its ratings,
-// falling back to 0 when there are none.
+// Crowd level is intentionally based on the most recent rating rather than
+// an average because it is meant to represent the current condition of the
+// space. A value of 0 is used when no ratings are available.
 function computeCrowdRating(ratings) {
   if (!ratings || ratings.length === 0) return 0;
   const latest = ratings.reduce((a, b) =>
@@ -26,7 +29,10 @@ function computeCrowdRating(ratings) {
   return latest.crowdRating;
 }
 
-// A space's current noise level is the perceivedNoise of its most recent rating.
+// Noise level also comes from the most recent rating because noise is treated
+// as a current condition rather than a historical average.
+// Returning null distinguishes "no noise data available" from a real
+// noise-level value.
 function computeCurrentNoiseLevel(ratings) {
   if (!ratings || ratings.length === 0) return null;
   const latest = ratings.reduce((a, b) =>
@@ -47,8 +53,9 @@ async function updateUser(id, changes) {
 
 // --- Spaces ----------------------------------------------------------------
 
-// Adds the derived metrics to one space, given only that space's ratings.
-// Values stored on the row are overwritten so responses always reflect ratings.
+// Derived values are recalculated from ratings instead of trusting values that
+// may already exist on the space row. This keeps the API response consistent
+// with the current rating data and prevents stale metrics from being returned.
 function withMetrics(space, ratings) {
   return {
     ...space,
@@ -58,28 +65,36 @@ function withMetrics(space, ratings) {
   };
 }
 
-// Enriches many spaces at once. Ratings are grouped by spaceId in a single pass
-// so each space only sees its own ratings (O(spaces + ratings), not a nested loop).
+// Group ratings by spaceId once before enriching the spaces.
+// This avoids scanning the entire ratings array separately for every space,
+// keeping the operation O(spaces + ratings) instead of O(spaces * ratings).
 function enrichSpaces(spaces, ratings) {
   const ratingsBySpace = new Map();
+
   for (const rating of ratings) {
     const list = ratingsBySpace.get(rating.spaceId) ?? [];
     list.push(rating);
     ratingsBySpace.set(rating.spaceId, list);
   }
-  return spaces.map((space) => withMetrics(space, ratingsBySpace.get(space.id) ?? []));
+
+  return spaces.map((space) =>
+    withMetrics(space, ratingsBySpace.get(space.id) ?? []),
+  );
 }
 
-// Returns all spaces, each enriched with derived rating metrics.
+// Fetch spaces and ratings in parallel because neither query depends on the
+// other. Once both finish, the spaces are enriched with their derived metrics.
 async function getSpaces() {
   const [spaces, ratings] = await Promise.all([
     repository.getAllSpaces(),
     repository.getAllRatings(),
   ]);
+
   return enrichSpaces(spaces, ratings);
 }
 
-// Returns one enriched space, or null when the id does not exist.
+// Only ratings for the selected space are needed here, so the service avoids
+// fetching every rating in the database when building a single-space response.
 async function getSpaceById(id) {
   const space = await repository.getSpaceById(id);
   if (!space) return null;
@@ -88,18 +103,23 @@ async function getSpaceById(id) {
   return withMetrics(space, ratings);
 }
 
-// Returns the enriched spaces at one location (empty when there are none).
+// The repository returns the spaces belonging to the requested location.
+// Ratings are then used to calculate the current derived values for those
+// spaces before they are sent through the API.
 async function getSpacesByLocationId(locationId) {
   const [spaces, ratings] = await Promise.all([
     repository.getSpacesByLocationId(locationId),
     repository.getAllRatings(),
   ]);
+
   return enrichSpaces(spaces, ratings);
 }
 
 // --- Locations -------------------------------------------------------------
 
-// Returns all locations, each with its floors and enriched spaces.
+// Locations, floors, and enriched spaces are fetched in parallel and combined
+// here so the client receives one complete location object instead of having
+// to make separate requests and join the related data itself.
 async function getLocations() {
   const [locations, floors, spaces] = await Promise.all([
     repository.getAllLocations(),
@@ -114,6 +134,9 @@ async function getLocations() {
   }));
 }
 
+// For a single location, only the floors and spaces related to that location
+// are requested. These independent operations are performed in parallel before
+// being combined into the response object.
 async function getLocationById(id) {
   const location = await repository.getLocationById(id);
   if (!location) return null;
@@ -164,6 +187,9 @@ async function getNotificationsByUserId(userId) {
 
 // --- Write operations ------------------------------------------------------
 
+// Write operations are delegated to the repository layer so this service stays
+// independent of whether the application is currently using mock data or
+// Supabase as its data source.
 async function createRating(rating) {
   return repository.createRating(rating);
 }
