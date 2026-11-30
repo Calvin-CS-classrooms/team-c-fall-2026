@@ -87,11 +87,18 @@ describe('discovery filters', () => {
   });
 
   it('treats the trending window boundary as recent', () => {
-    const boundary = {
-      ...initialRatings[0],
-      createdAt: new Date(Date.now() - TRENDING_WINDOW_MINUTES * 60 * 1000).toISOString(),
-    };
-    expect(recentRatingCount(boundary.spaceId, [boundary])).toBe(1);
+    // Freeze the clock: otherwise it can tick between creating this timestamp and
+    // reading it in recentRatingCount, pushing the rating just outside the window.
+    jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00Z') });
+    try {
+      const boundary = {
+        ...initialRatings[0],
+        createdAt: new Date(Date.now() - TRENDING_WINDOW_MINUTES * 60 * 1000).toISOString(),
+      };
+      expect(recentRatingCount(boundary.spaceId, [boundary])).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('counts multiple recent ratings for the same space', () => {
