@@ -80,6 +80,16 @@ interface AppContextValue {
   serverError: string | null;
   /** Dismisses the current server error message. */
   clearServerError: () => void;
+  /** Confirmation shown after a rating or suggestion is submitted, or null. */
+  successNotice: SuccessNotice | null;
+  /** Dismisses the current confirmation. */
+  clearSuccessNotice: () => void;
+}
+
+/** A confirmation message; the id changes each time, so repeats show again. */
+export interface SuccessNotice {
+  id: number;
+  message: string;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -128,6 +138,14 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
   const calvinEmail = account?.email ?? null;
 
   const clearServerError = useCallback(() => setServerError(null), []);
+
+  // Confirmation shown after a rating or suggestion is submitted (usability
+  // testing: students weren't sure their rating had gone through).
+  const [successNotice, setSuccessNotice] = useState<SuccessNotice | null>(null);
+  const showSuccess = useCallback((message: string) => {
+    setSuccessNotice((prev) => ({ id: (prev?.id ?? 0) + 1, message }));
+  }, []);
+  const clearSuccessNotice = useCallback(() => setSuccessNotice(null), []);
 
   // Sign-in: any verified Calvin email with a long-enough password is accepted.
   // When the server is available, the account must exist there before access is
@@ -229,6 +247,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
         isAnonymous: input.isAnonymous ?? settings.anonymousMode,
       };
       setRatings((prev) => [newRating, ...prev]);
+      showSuccess('Rating received');
 
       if (serverAvailable) {
         // The Supabase ratings table has no isAnonymous column yet, so the
@@ -242,12 +261,13 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
         }).catch((error) => {
           // Revert the optimistic add and tell the user.
           setRatings((prev) => prev.filter((rating) => rating.id !== newRating.id));
+          setSuccessNotice(null);
           setServerError('Your rating could not be saved. Please try again.');
           console.warn('Failed to sync rating to server:', error);
         });
       }
     },
-    [account, settings.anonymousMode, serverAvailable],
+    [account, settings.anonymousMode, serverAvailable, showSuccess],
   );
 
   // Increments the helpful count on the matching rating.
@@ -301,9 +321,9 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       const name = input.name.trim();
       if (!name) return 'Please enter a name for the space.';
 
-      // The suggestion form doesn't collect a location, so attach it to the
-      // first loaded location (a valid id is required by the DB foreign key).
-      const locationId = locations[0]?.id ?? 1;
+      // The building the student picked. Without one (older callers), fall back
+      // to the first loaded location: the DB foreign key needs a valid id.
+      const locationId = input.locationId ?? locations[0]?.id ?? 1;
 
       suggestionIdCounter += 1;
       const suggestion: SpotSuggestion = {
@@ -318,6 +338,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
         status: 'beingTested',
       };
       setSuggestions((prev) => [suggestion, ...prev]);
+      showSuccess('Suggestion received');
 
       if (serverAvailable) {
         createSpotSuggestion({
@@ -332,6 +353,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
         }).catch((error) => {
           // Revert the optimistic add and tell the user.
           setSuggestions((prev) => prev.filter((entry) => entry.id !== suggestion.id));
+          setSuccessNotice(null);
           setServerError('Your suggestion could not be saved. Please try again.');
           console.warn('Failed to sync suggestion to server:', error);
         });
@@ -339,7 +361,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
 
       return null;
     },
-    [suggestions, account, serverAvailable, locations],
+    [suggestions, account, serverAvailable, locations, showSuccess],
   );
 
   const voteOnSuggestion = useCallback(
@@ -486,6 +508,8 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       toggleSetting,
       serverError,
       clearServerError,
+      successNotice,
+      clearSuccessNotice,
     }),
     [
       account,
@@ -514,6 +538,8 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       toggleSetting,
       serverError,
       clearServerError,
+      successNotice,
+      clearSuccessNotice,
     ],
   );
 
