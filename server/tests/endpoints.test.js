@@ -99,6 +99,7 @@ describe("Ratings API", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body.length).toBeGreaterThan(0);
+
     for (const rating of response.body) {
       expect(rating.spaceId).toBe(6);
     }
@@ -111,6 +112,151 @@ describe("Ratings API", () => {
     expect(response.body).toEqual([]);
   });
 
+  test("GET ratings with a non-numeric space id returns 400", async () => {
+    const response = await request(app).get("/api/ratings/space/abc");
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe(
+      "spaceId must be a positive integer",
+    );
+  });
+
+  test("POST rating with stars outside 1-5 returns 400", async () => {
+    const response = await request(app)
+      .post("/api/ratings")
+      .send({
+        userId: 1,
+        spaceId: 6,
+        numStars: 8,
+        crowdRating: 50,
+        perceivedNoise: "social",
+        description: "Test rating",
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe(
+      "numStars must be an integer between 1 and 5",
+    );
+  });
+
+  test("POST rating with invalid crowd rating returns 400", async () => {
+    const response = await request(app)
+      .post("/api/ratings")
+      .send({
+        userId: 1,
+        spaceId: 6,
+        numStars: 4,
+        crowdRating: 120,
+        perceivedNoise: "social",
+        description: "Test rating",
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe(
+      "crowdRating must be an integer between 0 and 100",
+    );
+  });
+
+  test("POST rating with invalid noise level returns 400", async () => {
+    const response = await request(app)
+      .post("/api/ratings")
+      .send({
+        userId: 1,
+        spaceId: 6,
+        numStars: 4,
+        crowdRating: 50,
+        perceivedNoise: "extremelyLoud",
+        description: "Test rating",
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toContain(
+      "perceivedNoise must be one of",
+    );
+  });
+
+  test("POST rating with invalid user id returns 400", async () => {
+    const response = await request(app)
+      .post("/api/ratings")
+      .send({
+        userId: 0,
+        spaceId: 6,
+        numStars: 4,
+        crowdRating: 50,
+        perceivedNoise: "social",
+        description: "Test rating",
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe(
+      "userId must be a positive integer",
+    );
+  });
+
+  test("POST rating with invalid space id returns 400", async () => {
+    const response = await request(app)
+      .post("/api/ratings")
+      .send({
+        userId: 1,
+        spaceId: -2,
+        numStars: 4,
+        crowdRating: 50,
+        perceivedNoise: "social",
+        description: "Test rating",
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe(
+      "spaceId must be a positive integer",
+    );
+  });
+
+  test("POST rating with invalid description type returns 400", async () => {
+    const response = await request(app)
+      .post("/api/ratings")
+      .send({
+        userId: 1,
+        spaceId: 6,
+        numStars: 4,
+        crowdRating: 50,
+        perceivedNoise: "social",
+        description: 123,
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe(
+      "description must be a string",
+    );
+  });
+
+  test("POST rating with invalid anonymous flag returns 400", async () => {
+    const response = await request(app)
+      .post("/api/ratings")
+      .send({
+        userId: 1,
+        spaceId: 6,
+        numStars: 4,
+        crowdRating: 50,
+        perceivedNoise: "social",
+        description: "Test rating",
+        isAnonymous: "yes",
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe(
+      "isAnonymous must be a boolean",
+    );
+  });
+
+  test("DELETE rating with a non-numeric id returns 400", async () => {
+    const response = await request(app).delete("/api/ratings/abc");
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe(
+      "id must be a positive integer",
+    );
+  });
+
 });
 
 describe("Favorites API", () => {
@@ -120,6 +266,7 @@ describe("Favorites API", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body.length).toBeGreaterThan(0);
+
     for (const favorite of response.body) {
       expect(favorite.userId).toBe(1);
     }
@@ -161,6 +308,7 @@ describe("Notifications API", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body.length).toBeGreaterThan(0);
+
     for (const notification of response.body) {
       expect(notification.userId).toBe(1);
     }
@@ -178,7 +326,8 @@ describe("Notifications API", () => {
 describe("Users API", () => {
 
   test("GET user by email returns the matching user", async () => {
-    const response = await request(app).get("/api/users/by-email/emma.k@calvin.edu");
+    const response = await request(app)
+      .get("/api/users/by-email/emma.k@calvin.edu");
 
     expect(response.statusCode).toBe(200);
     expect(response.body.email).toBe("emma.k@calvin.edu");
@@ -186,7 +335,8 @@ describe("Users API", () => {
   });
 
   test("GET user by unknown email returns 404", async () => {
-    const response = await request(app).get("/api/users/by-email/nobody@calvin.edu");
+    const response = await request(app)
+      .get("/api/users/by-email/nobody@calvin.edu");
 
     expect(response.statusCode).toBe(404);
     expect(response.body.error).toBe("User not found");
