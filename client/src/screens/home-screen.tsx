@@ -11,6 +11,7 @@ import { GpsBanner } from '@/components/gps-banner';
 import { LocationCard } from '@/components/location-card';
 import { QuickRateSheet } from '@/components/quick-rate-sheet';
 import { SearchBar } from '@/components/search-bar';
+import { TutorialSheet } from '@/components/tutorial-sheet';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -103,6 +104,8 @@ export function HomeScreen() {
   };
 
   const firstName = account?.firstName;
+  // The ? button's walkthrough of the app.
+  const [tutorialOpen, setTutorialOpen] = useState(false);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -111,6 +114,16 @@ export function HomeScreen() {
           title={firstName ? `Hi, ${firstName} 👋` : 'Hi there 👋'}
           subtitle="Calvin University"
           leftAccessory={account ? <VerifiedBadge label="@calvin.edu Verified" /> : null}
+          rightAccessory={
+            <Pressable
+              onPress={() => setTutorialOpen(true)}
+              hitSlop={8}
+              style={styles.helpButton}
+              accessibilityRole="button"
+              accessibilityLabel="How to use Calvin Ratings">
+              <Ionicons name="help" size={20} color={Colors.maroon} />
+            </Pressable>
+          }
         />
 
         <View style={styles.section}>
@@ -210,7 +223,12 @@ export function HomeScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Live Activity Feed</Text>
+          <View style={styles.feedHeading}>
+            <Text style={styles.sectionTitle}>Live Activity Feed</Text>
+            <Text style={styles.feedCaption}>
+              The latest ratings from other students: how busy and how loud each space is right now.
+            </Text>
+          </View>
           <View style={styles.feedCard}>
             {activityFeed.map((item) => (
               <ActivityFeedRow key={item.id} item={item} />
@@ -227,6 +245,7 @@ export function HomeScreen() {
         spaceId={selectedSpaceId ?? spaces[0]?.id ?? 1}
         onSubmit={addRating}
       />
+      <TutorialSheet visible={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </SafeAreaView>
   );
 }
@@ -314,6 +333,23 @@ const styles = StyleSheet.create({
   carousel: {
     gap: 12,
     paddingRight: 8,
+  },
+  feedHeading: {
+    gap: 2,
+  },
+  feedCaption: {
+    fontFamily: Typography.medium,
+    fontSize: 13,
+    color: Colors.textSecondary,
+  },
+  helpButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: Colors.maroon,
   },
   feedCard: {
     backgroundColor: Colors.surface,

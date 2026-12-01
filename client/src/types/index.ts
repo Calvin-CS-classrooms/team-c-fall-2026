@@ -172,6 +172,8 @@ export interface SuggestedAmenity {
 }
 
 export interface NewSuggestionInput {
+  /** The building the space is in. The suggestion form requires it. */
+  locationId?: number;
   name: string;
   description: string;
   usage: string;

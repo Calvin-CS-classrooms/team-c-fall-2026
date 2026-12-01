@@ -3,8 +3,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
+import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { ApiError } from '@/services/api-client';
@@ -117,8 +116,7 @@ export function SignUpScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScroll contentContainerStyle={styles.scrollContent}>
           <View style={styles.header}>
             <Text style={styles.title}>Create your account</Text>
             <Text style={styles.subtitle}>Use your Calvin email. We&apos;ll send you a link to confirm it.</Text>
@@ -205,8 +203,7 @@ export function SignUpScreen() {
               <Text style={styles.linkText}>Already have an account? Log in</Text>
             </Pressable>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScroll>
     </SafeAreaView>
   );
 }
@@ -236,9 +233,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
-  },
-  flex: {
-    flex: 1,
   },
   scrollContent: {
     flexGrow: 1,

@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
 import { AppHeader } from '@/components/app-header';
 import { Chip } from '@/components/chip';
+import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
 import { TextField } from '@/components/text-field';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -22,7 +23,9 @@ import { hasSuggestedToday, PROMOTION_THRESHOLD } from '@/utils/suggestions';
  */
 export function SuggestionsScreen() {
   const router = useRouter();
-  const { account, suggestions, submitSuggestion } = useAppData();
+  const { account, locations, suggestions, submitSuggestion } = useAppData();
+  // The building the suggested space is in.
+  const [locationId, setLocationId] = useState<number | undefined>(undefined);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   // Validation/submission error message to display, if any.
@@ -38,9 +41,14 @@ export function SuggestionsScreen() {
 
   // Submits the suggestion; on success clears the form and shows a thank-you.
   const handleSubmit = () => {
-    const result = submitSuggestion({ name, description, usage: '', amenities: [] });
+    if (locationId === undefined) {
+      setError('Please choose the building the space is in.');
+      return;
+    }
+    const result = submitSuggestion({ locationId, name, description, usage: '', amenities: [] });
     setError(result ?? '');
     if (!result) {
+      setLocationId(undefined);
       setName('');
       setDescription('');
       setSubmitted(true);
@@ -49,7 +57,7 @@ export function SuggestionsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <KeyboardAwareScroll showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <AppHeader title="Suggest a Space" subtitle="Help the community find more study spots" />
 
         <View style={styles.section}>
@@ -71,6 +79,17 @@ export function SuggestionsScreen() {
               </Text>
             ) : (
               <>
+                <Text style={styles.label}>Building</Text>
+                <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="Building">
+                  {locations.map((location) => (
+                    <Chip
+                      key={location.id}
+                      label={location.name}
+                      selected={locationId === location.id}
+                      onPress={() => setLocationId(location.id)}
+                    />
+                  ))}
+                </View>
                 <TextField label="Space name" placeholder="e.g. Science Building Atrium" value={name} onChangeText={setName} />
                 <TextField
                   label="Description"
@@ -108,7 +127,7 @@ export function SuggestionsScreen() {
             ))}
           </View>
         ) : null}
-      </ScrollView>
+      </KeyboardAwareScroll>
     </SafeAreaView>
   );
 }

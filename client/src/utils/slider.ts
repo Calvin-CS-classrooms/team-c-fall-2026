@@ -1,7 +1,22 @@
 // Maths for the 0-100 percentage slider (crowd rating).
 
-/** Values snap to this many percent, so it is easy to land on a round number. */
-export const SLIDER_STEP = 5;
+/**
+ * Values snap to this many percent. 10% steps keep small finger movements from
+ * changing the value (usability testing: the 5% slider felt too sensitive).
+ */
+export const SLIDER_STEP = 10;
+
+/**
+ * How far (in pixels) a finger must move sideways before it counts as dragging
+ * the slider. Smaller movements, and mostly vertical ones (scrolling the page),
+ * leave the value alone.
+ */
+export const DRAG_THRESHOLD_PX = 8;
+
+/** Whether a movement of (dx, dy) pixels is a deliberate sideways drag. */
+export function isHorizontalDrag(dx: number, dy: number, threshold = DRAG_THRESHOLD_PX): boolean {
+  return Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy);
+}
 
 function clampAndSnap(value: number, step: number): number {
   const snapped = Math.round(value / step) * step;

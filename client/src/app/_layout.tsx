@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ServerErrorBanner } from '@/components/server-error-banner';
+import { SuccessToast } from '@/components/success-toast';
 import { Colors } from '@/constants/colors';
 import { AppProvider, useAppData } from '@/context/app-context';
 
@@ -88,7 +89,7 @@ export default function RootLayout() {
  * available depending on whether an account is present.
  */
 function RootNavigator() {
-  const { account, serverError, clearServerError } = useAppData();
+  const { account, serverError, clearServerError, successNotice, clearSuccessNotice } = useAppData();
   const isLoggedIn = Boolean(account);
 
   return (
@@ -108,6 +109,8 @@ function RootNavigator() {
       </Stack>
       {/* Shown above every screen when a server sync fails and is reverted. */}
       {serverError ? <ServerErrorBanner message={serverError} onDismiss={clearServerError} /> : null}
+      {/* Green check after a rating or suggestion is submitted. */}
+      {successNotice ? <SuccessToast notice={successNotice} onDismiss={clearSuccessNotice} /> : null}
     </View>
   );
 }

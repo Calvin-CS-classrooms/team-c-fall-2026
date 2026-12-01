@@ -49,15 +49,15 @@ describe('CapacitySlider', () => {
     );
   });
 
-  it('steps up and down by 5% with screen-reader swipes', () => {
+  it('steps up and down by 10% with screen-reader swipes', () => {
     const { renderer, onChange } = render(40);
     const slider = adjustable(renderer);
 
     act(() => slider.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
-    expect(onChange).toHaveBeenLastCalledWith(45);
+    expect(onChange).toHaveBeenLastCalledWith(50);
 
     act(() => slider.props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }));
-    expect(onChange).toHaveBeenLastCalledWith(35);
+    expect(onChange).toHaveBeenLastCalledWith(30);
   });
 
   it('does not call onChange at the ends', () => {
@@ -75,5 +75,64 @@ describe('CapacitySlider', () => {
 
     expect(fill.props.pointerEvents).toBe('none');
     expect(thumb.props.pointerEvents).toBe('none');
+  });
+
+  describe('touches', () => {
+    // A 200px bar starting at page x 0, so pageX and locationX match.
+    function touchable(value: number) {
+      const { renderer, onChange } = render(value);
+      const slider = adjustable(renderer);
+      act(() => slider.props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+      const at = (x: number, y = 0) => ({ nativeEvent: { pageX: x, pageY: y, locationX: x } });
+      return { slider: () => adjustable(renderer), onChange, at };
+    }
+
+    it('does nothing when a finger only touches down', () => {
+      const { slider, onChange, at } = touchable(50);
+
+      act(() => slider().props.onResponderGrant(at(160)));
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('jumps to a tapped spot when the finger lifts', () => {
+      const { slider, onChange, at } = touchable(50);
+
+      act(() => slider().props.onResponderGrant(at(160)));
+      act(() => slider().props.onResponderRelease(at(160)));
+
+      expect(onChange).toHaveBeenCalledWith(80);
+    });
+
+    it('moves with a sideways drag from where the value was', () => {
+      const { slider, onChange, at } = touchable(50);
+
+      act(() => slider().props.onResponderGrant(at(100)));
+      act(() => slider().props.onResponderMove(at(140)));
+      act(() => slider().props.onResponderRelease(at(140)));
+
+      // +40px of 200px = +20%; the release ends the drag without jumping.
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(70);
+    });
+
+    it('ignores a mostly vertical movement and lets the page scroll', () => {
+      const { slider, onChange, at } = touchable(50);
+
+      act(() => slider().props.onResponderGrant(at(100, 0)));
+      act(() => slider().props.onResponderMove(at(115, 60)));
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(slider().props.onResponderTerminationRequest()).toBe(true);
+    });
+
+    it('keeps the touch once a drag has started', () => {
+      const { slider, at } = touchable(50);
+
+      act(() => slider().props.onResponderGrant(at(100)));
+      act(() => slider().props.onResponderMove(at(140)));
+
+      expect(slider().props.onResponderTerminationRequest()).toBe(false);
+    });
   });
 });
