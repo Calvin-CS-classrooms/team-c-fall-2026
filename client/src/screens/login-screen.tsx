@@ -6,10 +6,12 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
+import { CalvinEmailInput } from '@/components/calvin-email-input';
 import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
+import { toCalvinEmail } from '@/utils/calvin-email';
 
 
 /**
@@ -21,7 +23,8 @@ import { useAppData } from '@/context/app-context';
 export function LoginScreen() {
   const router = useRouter();
   const { logIn } = useAppData();
-  const [email, setEmail] = useState('');
+  // The part of the Calvin email before the @.
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   // Whether the password is currently visible (toggled by the eye icon).
   const [showPassword, setShowPassword] = useState(false);
@@ -31,7 +34,7 @@ export function LoginScreen() {
   // Attempts to log in and surfaces any error returned by the auth logic.
   const handleLogIn = async () => {
     setError('');
-    const result = await logIn(email, password);
+    const result = await logIn(toCalvinEmail(username), password);
     setError(result ?? '');
   };
 
@@ -51,23 +54,16 @@ export function LoginScreen() {
 
           <View style={styles.form}>
             <View style={styles.field}>
-              <Text style={styles.label}>Username (Calvin email)</Text>
-              <View style={styles.inputRow}>
-                <Ionicons name="mail-outline" size={18} color={Colors.textMuted} />
-                <TextInput
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="you@calvin.edu"
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="email-address"
-                  textContentType="username"
-                  autoComplete="email"
-                  returnKeyType="next"
-                  style={styles.input}
-                />
-              </View>
+              <Text style={styles.label}>Calvin email</Text>
+              {/* Students type only their username; @calvin.edu is shown after it. */}
+              <CalvinEmailInput
+                value={username}
+                onChangeText={setUsername}
+                returnKeyType="next"
+                containerStyle={styles.inputRow}
+                inputStyle={styles.input}
+                leading={<Ionicons name="mail-outline" size={18} color={Colors.textMuted} />}
+              />
             </View>
 
             <View style={styles.field}>
