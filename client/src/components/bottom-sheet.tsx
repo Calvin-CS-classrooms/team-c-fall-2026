@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { PropsWithChildren } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/colors';
@@ -29,7 +29,8 @@ export function BottomSheet({ visible, onClose, title, children }: PropsWithChil
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      {/* Lifts the sheet above the keyboard so the field being typed in stays visible. */}
+      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         {/* Full-screen pressable behind the sheet: tapping the dimmed
             backdrop dismisses the sheet. */}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
@@ -41,11 +42,14 @@ export function BottomSheet({ visible, onClose, title, children }: PropsWithChil
               <Ionicons name="close" size={22} color={Colors.textSecondary} />
             </Pressable>
           </View>
-          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
             {children}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
 import { ImpactScoreCard } from '@/components/impact-score-card';
+import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
 import { RatingForm } from '@/components/rating-form';
 import { RatingHistoryRow } from '@/components/rating-history-row';
 import { Colors } from '@/constants/colors';
@@ -30,7 +31,7 @@ export function RatingsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <KeyboardAwareScroll showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <AppHeader title="Your Ratings" subtitle="Share what's happening on campus" />
 
         <View style={styles.section}>
@@ -80,7 +81,7 @@ export function RatingsScreen() {
             {myRatings.length === 0 ? <Text style={styles.emptyText}>No ratings yet. Submit your first one above!</Text> : null}
           </View>
         </View>
-      </ScrollView>
+      </KeyboardAwareScroll>
     </SafeAreaView>
   );
 }
