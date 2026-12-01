@@ -37,7 +37,8 @@ function type(renderer: ReactTestRenderer, testID: string, value: string) {
 function fillValidForm(renderer: ReactTestRenderer) {
   type(renderer, 'signup-first-name', 'Jane');
   type(renderer, 'signup-last-name', 'Doe');
-  type(renderer, 'signup-email', 'Jane.Doe@calvin.edu');
+  // Only the username: @calvin.edu is shown after the field and added on submit.
+  type(renderer, 'signup-email', 'Jane.Doe');
   type(renderer, 'signup-password', 'correct horse');
   type(renderer, 'signup-confirm-password', 'correct horse');
 }
@@ -72,7 +73,7 @@ describe('SignUpScreen', () => {
 
     const text = screenText(renderer);
     expect(text).toMatch(/enter your first name/i);
-    expect(text).toMatch(/@calvin\.edu/);
+    expect(text).toContain('Please use your @calvin.edu email.');
     expect(text).toMatch(/at least 8/);
     expect(mockCreateAccount).not.toHaveBeenCalled();
   });
