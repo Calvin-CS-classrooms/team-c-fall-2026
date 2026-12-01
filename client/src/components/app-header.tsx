@@ -9,6 +9,8 @@ interface AppHeaderProps {
   title: string;
   subtitle?: string;
   leftAccessory?: React.ReactNode;
+  /** Optional element shown before the logo, e.g. the ? help button on Home. */
+  rightAccessory?: React.ReactNode;
 }
 
 
@@ -21,8 +23,9 @@ interface AppHeaderProps {
  * @param title - Main heading text.
  * @param subtitle - Optional secondary text under the title.
  * @param leftAccessory - Optional element rendered under the subtitle.
+ * @param rightAccessory - Optional element rendered before the logo.
  */
-export function AppHeader({ title, subtitle, leftAccessory }: AppHeaderProps) {
+export function AppHeader({ title, subtitle, leftAccessory, rightAccessory }: AppHeaderProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -32,12 +35,15 @@ export function AppHeader({ title, subtitle, leftAccessory }: AppHeaderProps) {
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         {leftAccessory}
       </View>
-      <Image
-        source={require('@/assets/images/calvin_logo.webp')}
-        style={styles.logo}
-        contentFit="contain"
-        accessibilityLabel="Calvin University shield logo"
-      />
+      <View style={styles.right}>
+        {rightAccessory}
+        <Image
+          source={require('@/assets/images/calvin_logo.webp')}
+          style={styles.logo}
+          contentFit="contain"
+          accessibilityLabel="Calvin University shield logo"
+        />
+      </View>
     </View>
   );
 }
@@ -65,6 +71,11 @@ const styles = StyleSheet.create({
     fontFamily: Typography.medium,
     fontSize: 13,
     color: Colors.textSecondary,
+  },
+  right: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   logo: {
     width: 42,
