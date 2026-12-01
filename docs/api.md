@@ -2,12 +2,12 @@
 
 Base URL (local development): `http://localhost:3000/api`
 
-All endpoints return JSON. `GET` endpoints read data; the `POST` and `DELETE` endpoints listed under each resource write it. CORS allows only the Expo web client at `http://localhost:8081`.
+All endpoints return JSON. `GET` endpoints read data; the `POST`, `PATCH`, and `DELETE` endpoints listed under each resource write or modify data. CORS allows only the Expo web client at `http://localhost:8081`.
 
 ## Architecture
 
 ```text
-routes/            HTTP only: parse params, map results to status codes
+routes/            HTTP only: parse params, validate requests, map results to status codes
   -> services/campus-service.js   business logic: derive metrics, nest related rows
     -> data/index.js              picks the repository from USE_MOCK_DATA
       -> data/supabase-repository.js   queries Supabase (supabase-js)
@@ -20,8 +20,9 @@ Both repositories return the same row shapes, so the API responses are identical
 
 | Status | When | Body |
 |---|---|---|
+| `400` | A request contains invalid input, such as an invalid rating ID, space ID, star rating, crowd rating, noise level, description type, or anonymous flag | `{ "error": "<validation message>" }` |
 | `404` | A single resource (`/locations/:id`, `/spaces/:id`) does not exist, or the path is unknown | `{ "error": "Location not found" }` / `{ "error": "Space not found" }` |
-| `500` | The database query failed | `{ "error": "<database error message>" }` |
+| `500` | An unexpected server or database error occurs | `{ "error": "<database error message>" }` |
 
 List endpoints filtered by an id that matches nothing return `200` with `[]`, not `404`.
 
@@ -59,15 +60,26 @@ Returns one location in the same shape, or `404`.
   "latitude": 42.9303623,
   "longitude": -85.5821382,
   "floors": [
-    { "id": 1, "locationId": 1, "name": "Grand Atrium", "noiseLevel": "social" }
+    {
+      "id": 1,
+      "locationId": 1,
+      "name": "Grand Atrium",
+      "noiseLevel": "social"
+    }
   ],
   "spaces": [
     {
-      "id": 1, "locationId": 1, "categoryId": 4, "floorId": 1,
+      "id": 1,
+      "locationId": 1,
+      "categoryId": 4,
+      "floorId": 1,
       "name": "Prince Grand Atrium",
       "description": "Open seating beneath the glass roof...",
-      "noiseLevel": "social", "spotSuggestionId": null,
-      "overallRating": 0, "crowdRating": 0, "currentNoiseLevel": null
+      "noiseLevel": "social",
+      "spotSuggestionId": null,
+      "overallRating": 0,
+      "crowdRating": 0,
+      "currentNoiseLevel": null
     }
   ]
 }
@@ -92,11 +104,17 @@ Returns one location in the same shape, or `404`.
 | `GET /ratings` | Every rating |
 | `GET /ratings/space/:spaceId` | Ratings for one space (`[]` if none) |
 
+Example rating:
+
 ```json
 {
-  "id": 1, "userId": 1, "spaceId": 6,
+  "id": 1,
+  "userId": 1,
+  "spaceId": 6,
   "createdAt": "2026-11-12T20:28:43.651Z",
-  "numStars": 5, "crowdRating": 15, "perceivedNoise": "whisper",
+  "numStars": 5,
+  "crowdRating": 15,
+  "perceivedNoise": "whisper",
   "description": "The quiet floor was completely empty this afternoon.",
   "numUpvotes": 8
 }
@@ -111,6 +129,83 @@ Returns one location in the same shape, or `404`.
 | `POST /ratings` | `{ "userId", "spaceId", "numStars", "crowdRating", "perceivedNoise", "description", "isAnonymous"? }` | `201` with the saved rating (including its new `id`) |
 | `DELETE /ratings/:id` | none | `204` |
 
+### Rating validation
+
+`POST /ratings` validates incoming rating data before it is passed to the service or data layer. Invalid client input returns `400 Bad Request` instead of being treated as an internal server or database failure.
+
+The following rules are enforced:
+
+- `userId` must be a positive integer.
+- `spaceId` must be a positive integer.
+- `numStars` must be an integer between `1` and `5`.
+- `crowdRating` must be an integer between `0` and `100`.
+- `perceivedNoise` must be one of:
+  - `whisper`
+  - `lowBuzz`
+  - `social`
+  - `loud`
+- `description`, when provided, must be a string.
+- `isAnonymous`, when provided, must be a boolean.
+
+Invalid path parameters are also rejected before reaching the service or database layer.
+
+For example:
+
+```text
+GET /ratings/space/abc
+```
+
+returns:
+
+```json
+{
+  "error": "spaceId must be a positive integer"
+}
+```
+
+with status `400`.
+
+Similarly:
+
+```text
+DELETE /ratings/abc
+```
+
+returns:
+
+```json
+{
+  "error": "id must be a positive integer"
+}
+```
+
+with status `400`.
+
+Example invalid rating:
+
+```json
+{
+  "userId": 1,
+  "spaceId": 6,
+  "numStars": 8,
+  "crowdRating": 50,
+  "perceivedNoise": "social",
+  "description": "Test rating"
+}
+```
+
+returns:
+
+```json
+{
+  "error": "numStars must be an integer between 1 and 5"
+}
+```
+
+with status `400`.
+
+These validation rules are covered by automated REST endpoint tests in `server/tests/endpoints.test.js`.
+
 ## Favorites
 
 `GET /favorites/user/:userId` returns that user's saved spaces as `{ "userId", "spaceId", "createdAt" }` rows (`[]` if none).
@@ -122,17 +217,30 @@ Returns one location in the same shape, or `404`.
 
 ## Suggestions
 
-`POST /suggestions` saves a space suggestion: `{ "userId", "locationId", "name", "description", "type" }` (`type` is `addition` or `removal`). Returns `201` with the saved suggestion.
+`POST /suggestions` saves a space suggestion:
+
+```json
+{
+  "userId": 1,
+  "locationId": 1,
+  "name": "New Study Space",
+  "description": "A quiet study area",
+  "type": "addition"
+}
+```
+
+`type` is `addition` or `removal`.
+
+A successful request returns `201` with the saved suggestion.
 
 ## Users
 
 | Endpoint | Body | Returns |
 |---|---|---|
 | `GET /users/by-email/:email` | none | That user (used by Log In to check the account exists), or `404` `{ "error": "User not found" }` |
-| `PATCH /users/:id` | any subset of the user's columns, e.g. `{ "allowsNotifications": true }` | The updated user, or `404` |
+| `PATCH /users/:id` | Any subset of the user's columns, e.g. `{ "allowsNotifications": true }` | The updated user, or `404` |
 
-`PATCH /users/:id` is how preference changes reach the database: the client maps
-`anonymousMode` to `isAnonymous` and `capacityAlerts` to `allowsNotifications`.
+`PATCH /users/:id` is how preference changes reach the database. The client maps `anonymousMode` to `isAnonymous` and `capacityAlerts` to `allowsNotifications`.
 
 ## Notifications
 
@@ -140,10 +248,13 @@ Returns one location in the same shape, or `404`.
 
 ```json
 {
-  "id": 1, "userId": 1, "spaceId": 6,
+  "id": 1,
+  "userId": 1,
+  "spaceId": 6,
   "createdAt": "2026-11-12T19:58:43.651Z",
   "message": "Van Reken Quiet Floor just opened up.",
-  "type": "openSpot", "isRead": false
+  "type": "openSpot",
+  "isRead": false
 }
 ```
 
@@ -167,37 +278,45 @@ Creates an account.
 Request body:
 
 ```json
-{ "firstName": "Jane", "lastName": "Doe", "email": "jane.doe@calvin.edu", "password": "at least 8 characters" }
+{
+  "firstName": "Jane",
+  "lastName": "Doe",
+  "email": "jane.doe@calvin.edu",
+  "password": "at least 8 characters"
+}
 ```
 
 `lastName` is optional. The email is trimmed and lower-cased; it must end in `@calvin.edu`. Passwords are 8-72 characters.
 
 | Status | When | Body |
 |---|---|---|
-| `201` | Account created | `{ "email": "jane.doe@calvin.edu", "emailSent": false, "message": "Account created for jane.doe@calvin.edu. No email was sent: sign-up is in mock mode for now." }` (with real sign-up: `"emailSent": true` and "Check … for a link to confirm your account.") |
+| `201` | Account created | `{ "email": "jane.doe@calvin.edu", "emailSent": false, "message": "Account created for jane.doe@calvin.edu. No email was sent: sign-up is in mock mode for now." }` |
 | `400` | Invalid input, or Supabase says the password is too weak | `{ "error": "Please use your @calvin.edu email.", "field": "email" }` |
 | `409` | The email already has an account | `{ "error": "An account with this email already exists. Try logging in instead.", "field": "email" }` |
 | `429` | Too many confirmation emails sent recently | `{ "error": "..." }` |
-| `503` | Supabase can't send to this address (no custom SMTP) or sign-ups are disabled | `{ "error": "..." }` |
+| `503` | Supabase can't send to this address or sign-ups are disabled | `{ "error": "..." }` |
 
-Supabase setup (for when real sign-up is switched back on):
-- **Confirm email** must be on (Authentication -> Sign In / Providers -> Email); it is by default.
-- Confirmation links go to `AUTH_REDIRECT_URL` (server `.env`) if set, otherwise the project's **Site URL**. Add the URL under Authentication -> URL Configuration.
-- Supabase's built-in email service only sends to the project's team members and about 2 emails an hour. To email real students, set up custom SMTP (Project Settings -> Authentication -> SMTP).
-- Mock sign-up adds the student to the mock users list, so they can log in straight away while the server uses mock data. New users are forgotten when the server restarts.
+With real sign-up, the response uses `"emailSent": true` and instructs the user to check their email for a confirmation link.
+
+Supabase setup for when real sign-up is switched back on:
+
+- **Confirm email** must be enabled under Authentication -> Sign In / Providers -> Email.
+- Confirmation links go to `AUTH_REDIRECT_URL` from `server/.env` when configured; otherwise they use the project's Site URL.
+- Add the redirect URL under Authentication -> URL Configuration.
+- Supabase's built-in email service only sends to project team members and is rate limited. Custom SMTP is required to reliably email real students.
+- Mock sign-up adds the student to the mock users list, allowing login while the server uses mock data.
+- New mock users are forgotten when the server restarts.
 
 ## Client sync behavior
 
-When the server is reachable, the client applies account-side changes to local
-state immediately (optimistic update), then persists them through the write
-endpoints above. If a write fails, the client reverts the local change and shows
-the user a dismissible error banner. When the server is unreachable, changes stay
-local only.
+When the server is reachable, the client applies account-side changes to local state immediately using an optimistic update, then persists them through the write endpoints above.
+
+If a write fails, the client reverts the local change and shows the user a dismissible error banner.
+
+When the server is unreachable, changes stay local only.
 
 ## Known gaps
 
-- **Write endpoints don't validate input yet.** `POST /ratings`, `/favorites` and `/suggestions` save the body as given; bad input comes back as `500` instead of `400`.
-- **Log In only checks that the email exists** (`GET /users/by-email`); there is no password check yet.
-- **Sign-up is mock-only.** New accounts go into the mock users list, so they can log in only while the server uses mock data (`USE_MOCK_DATA=true`). With Supabase data, Log In looks in the real `users` table, where mock sign-ups don't exist.
-- **`hours` is mock-only.** Locations from `data-mock` include `hours`, but the `locations` table has no hours columns (they are planned to come from Google hours). With Supabase, `hours` is missing from responses.
-- **Non-numeric ids.** With mock data, `/locations/abc` returns `404`. With Supabase, Postgres rejects `"abc"` as an integer, so the same request returns `500`.
+- `POST /ratings` now validates incoming rating data and returns `400 Bad Request` for malformed input such as invalid IDs, star ratings, crowd ratings, noise levels, description types, or anonymous-rating flags.
+- Invalid rating and rating-space path parameters are rejected before they reach the service or database layer.
+- Validation for some other write endpoints, including `/favorites` and `/suggestions`, is still incomplete.
