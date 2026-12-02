@@ -14,11 +14,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
+import { CalvinEmailInput } from '@/components/calvin-email-input';
 import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { ApiError } from '@/services/api-client';
 import { createAccount } from '@/services/auth-api';
+import { toCalvinEmail } from '@/utils/calvin-email';
 import { MIN_PASSWORD_LENGTH, validateSignUp, type SignUpErrors, type SignUpForm } from '@/utils/signup-validation';
 
 const EMPTY_FORM: SignUpForm = { firstName: '', lastName: '', email: '', password: '', confirmPassword: '' };
@@ -53,7 +55,9 @@ export function SignUpScreen() {
 
   const handleSubmit = async () => {
     setFormError('');
-    const found = validateSignUp(form);
+    // The email field holds only the username; add @calvin.edu before checking.
+    const email = toCalvinEmail(form.email);
+    const found = validateSignUp({ ...form, email });
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -62,7 +66,7 @@ export function SignUpScreen() {
       const result = await createAccount({
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
-        email: form.email.trim().toLowerCase(),
+        email,
         password: form.password,
       });
       setCreated({ email: result.email, emailSent: result.emailSent });
@@ -143,19 +147,17 @@ export function SignUpScreen() {
                 textContentType="familyName"
               />
             </View>
-            <Field
-              label="Calvin email"
-              testID="signup-email"
-              value={form.email}
-              onChangeText={setField('email')}
-              error={errors.email}
-              placeholder="you@calvin.edu"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              autoComplete="email"
-              textContentType="emailAddress"
-            />
+            {/* Students type only their username; @calvin.edu is shown after it. */}
+            <View style={styles.field}>
+              <Text style={styles.label}>Calvin email</Text>
+              <CalvinEmailInput
+                testID="signup-email"
+                value={form.email}
+                onChangeText={setField('email')}
+                containerStyle={[styles.input, errors.email ? styles.inputError : null]}
+              />
+              {errors.email ? <Text style={styles.fieldError}>{errors.email}</Text> : null}
+            </View>
             <Field
               label="Password"
               testID="signup-password"
