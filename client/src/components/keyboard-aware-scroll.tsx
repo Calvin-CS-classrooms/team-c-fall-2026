@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, type ScrollViewProps } from 'react-native';
+
+import { ScrollLockProvider } from '@/components/scroll-lock';
 
 /**
  * A ScrollView for screens with text fields, so the field being typed in stays
@@ -12,16 +15,19 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, type ScrollView
  *   ScrollView keeps the focused field in view as it shrinks.
  *
  * Taps on buttons work while the keyboard is open, and dragging the content
- * dismisses the keyboard.
+ * dismisses the keyboard. Controls inside can pause scrolling with useScrollLock
+ * (the crowd slider does while it is held).
  */
-export function KeyboardAwareScroll({ children, ...props }: ScrollViewProps) {
+export function KeyboardAwareScroll({ children, scrollEnabled = true, ...props }: ScrollViewProps) {
+  const [locked, setLocked] = useState(false);
   const scroll = (
     <ScrollView
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+      scrollEnabled={scrollEnabled && !locked}
       {...props}>
-      {children}
+      <ScrollLockProvider setLocked={setLocked}>{children}</ScrollLockProvider>
     </ScrollView>
   );
 

@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { PropsWithChildren } from 'react';
+import { useState, type PropsWithChildren } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ScrollLockProvider } from '@/components/scroll-lock';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
@@ -26,6 +27,8 @@ interface BottomSheetProps {
  */
 export function BottomSheet({ visible, onClose, title, children }: PropsWithChildren<BottomSheetProps>) {
   const insets = useSafeAreaInsets();
+  // Paused while a control inside is held, e.g. the crowd slider.
+  const [scrollLocked, setScrollLocked] = useState(false);
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -45,8 +48,9 @@ export function BottomSheet({ visible, onClose, title, children }: PropsWithChil
           <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
-            {children}
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            scrollEnabled={!scrollLocked}>
+            <ScrollLockProvider setLocked={setScrollLocked}>{children}</ScrollLockProvider>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

@@ -84,7 +84,7 @@ describe('CapacitySlider', () => {
       const slider = adjustable(renderer);
       act(() => slider.props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
       const at = (x: number, y = 0) => ({ nativeEvent: { pageX: x, pageY: y, locationX: x } });
-      return { slider: () => adjustable(renderer), onChange, at };
+      return { slider: () => adjustable(renderer), onChange, at, renderer };
     }
 
     it('does nothing when a finger only touches down', () => {
@@ -116,23 +116,53 @@ describe('CapacitySlider', () => {
       expect(onChange).toHaveBeenCalledWith(70);
     });
 
-    it('ignores a mostly vertical movement and lets the page scroll', () => {
+    it('keeps sliding when the finger also moves up or down', () => {
       const { slider, onChange, at } = touchable(50);
 
       act(() => slider().props.onResponderGrant(at(100, 0)));
-      act(() => slider().props.onResponderMove(at(115, 60)));
+      // Mostly vertical, but 20px to the right: still a drag.
+      act(() => slider().props.onResponderMove(at(120, 80)));
+      act(() => slider().props.onResponderMove(at(140, -60)));
 
-      expect(onChange).not.toHaveBeenCalled();
-      expect(slider().props.onResponderTerminationRequest()).toBe(true);
+      expect(onChange).toHaveBeenLastCalledWith(70);
     });
 
-    it('keeps the touch once a drag has started', () => {
+    it('does not move for a finger that only drifts up or down', () => {
+      const { slider, onChange, at } = touchable(50);
+
+      act(() => slider().props.onResponderGrant(at(100, 0)));
+      act(() => slider().props.onResponderMove(at(103, 90)));
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('keeps the touch from touch down until the finger lifts', () => {
       const { slider, at } = touchable(50);
 
       act(() => slider().props.onResponderGrant(at(100)));
-      act(() => slider().props.onResponderMove(at(140)));
-
       expect(slider().props.onResponderTerminationRequest()).toBe(false);
+
+      act(() => slider().props.onResponderMove(at(140)));
+      expect(slider().props.onResponderTerminationRequest()).toBe(false);
+    });
+
+    it('shows a halo around the thumb while it is held', () => {
+      const { slider, at, renderer } = touchable(50);
+      const halos = () => renderer.root.findAll((node) => node.props.testID === 'slider-halo').length;
+      expect(halos()).toBe(0);
+
+      act(() => slider().props.onResponderGrant(at(100)));
+      expect(halos()).toBeGreaterThan(0);
+
+      act(() => slider().props.onResponderRelease(at(100)));
+      expect(halos()).toBe(0);
+    });
+
+    it('marks each 10% step with a tick', () => {
+      const { renderer } = touchable(50);
+      const ticks = renderer.root.findAll((node) => node.props.testID === 'slider-tick' && node.props.style);
+
+      expect(new Set(ticks.map((tick) => JSON.stringify(tick.props.style))).size).toBe(9);
     });
   });
 });
