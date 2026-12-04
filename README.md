@@ -12,8 +12,8 @@ Ponjul Shedul
 
 
 ## Team Documents
-
 - [Team Contract](team-contract.md)
+- [Coding Standard](docs/CodingStandard.md)
 
 ## Vision Statement
 - [Vision Statement doc](vision-statement.md)
