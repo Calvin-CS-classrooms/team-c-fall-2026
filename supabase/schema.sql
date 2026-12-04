@@ -37,6 +37,9 @@ create table amenities (
 
 create table users (
   id                   integer generated always as identity primary key,
+  -- The Supabase Auth account (which holds the hashed password); null for rows
+  -- added before sign-up was real, until that student signs up.
+  "authId"             uuid unique references auth.users (id) on delete cascade,
   "firstName"          varchar not null,
   "lastName"           varchar,
   email                varchar not null unique,
@@ -128,7 +131,9 @@ create table ratings (
   "crowdRating"     integer not null check ("crowdRating" between 0 and 100),
   "perceivedNoise"  "noiseLevel" not null,
   description       varchar,
-  "numUpvotes"      integer not null default 0 check ("numUpvotes" >= 0)
+  "numUpvotes"      integer not null default 0 check ("numUpvotes" >= 0),
+  -- Hide the author's name on this rating.
+  "isAnonymous"     boolean not null default false
 );
 
 -- Many-to-many: a user's saved spaces. The composite key prevents duplicates.

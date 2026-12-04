@@ -1,10 +1,14 @@
-// Selects the data source for the server: local mock data or live Supabase.
+// Selects the data source for the server: in-memory mock data or live Supabase.
 //
-// Set USE_MOCK_DATA=true in the environment to serve the bundled mock data
-// (useful for development without a database). When unset/false, the server
-// queries Supabase. The client cannot tell the difference — both sources
-// return the same shapes.
+// The running server always uses Supabase, so accounts, ratings, favorites and
+// suggestions are saved for real. Mock data is only for the automated tests:
+// USE_MOCK_DATA=true is honoured only when NODE_ENV is "test" (Jest sets it).
 
-const USE_MOCK_DATA = process.env.USE_MOCK_DATA === "true";
+const requested = process.env.USE_MOCK_DATA === "true";
+const USE_MOCK_DATA = requested && process.env.NODE_ENV === "test";
+
+if (requested && !USE_MOCK_DATA) {
+  console.warn("USE_MOCK_DATA is ignored outside the tests; the server uses Supabase.");
+}
 
 module.exports = { USE_MOCK_DATA };

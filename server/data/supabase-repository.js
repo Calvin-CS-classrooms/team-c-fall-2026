@@ -117,49 +117,158 @@ async function getNotificationsByUserId(userId) {
   return data;
 }
 
-// SIGN-UP IS MOCK-ONLY FOR NOW (see data/index.js). The Supabase version is
-// kept below, commented out, until the team decides how accounts and email
-// confirmation should work. To switch it back on: uncomment it, add
-// createAuthUser back to module.exports, remove the override in data/index.js,
-// and change describe.skip back to describe in tests/auth-repository.test.js.
+// --- Auth ------------------------------------------------------------------
 //
-// // --- Auth ------------------------------------------------------------------
+// Supabase Auth keeps the accounts: it stores each password as a bcrypt hash
+// (this server never stores or logs passwords), emails the sign-up code, and
+// issues the access tokens the app sends with every write.
 //
-// /**
-//  * Creates a user in Supabase Auth. With "Confirm email" on (the default on
-//  * hosted projects), Supabase emails the user a confirmation link and returns
-//  * no session until they click it.
-//  *
-//  * Supabase hides whether an email is taken: depending on project settings it
-//  * returns either an obfuscated user with no identities or the
-//  * user_already_exists error. Both are reported as alreadyRegistered.
-//  *
-//  * Confirmation links go to AUTH_REDIRECT_URL when set, otherwise to the
-//  * project's Site URL (Supabase Dashboard -> Authentication -> URL Configuration).
-//  *
-//  * @returns {Promise<{ userId: string|null, alreadyRegistered: boolean }>}
-//  * @throws The Supabase error (with its `code`) for any other failure.
-//  */
-// async function createAuthUser({ email, password, firstName, lastName }) {
-//   const options = { data: { firstName, lastName } };
-//   if (process.env.AUTH_REDIRECT_URL) options.emailRedirectTo = process.env.AUTH_REDIRECT_URL;
-//
-//   const { data, error } = await supabase.auth.signUp({ email, password, options });
-//
-//   if (error) {
-//     if (error.code === "user_already_exists") return { userId: null, alreadyRegistered: true };
-//     throw Object.assign(new Error(error.message), { code: error.code, status: error.status });
-//   }
-//   if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-//     return { userId: null, alreadyRegistered: true };
-//   }
-//   return { userId: data.user?.id ?? null, alreadyRegistered: false };
-// }
+// Each sign-in style call gets a fresh client. Signing in on the shared client
+// would make its later database queries run as that student instead of with
+// the service role.
+
+const { createClient } = require("@supabase/supabase-js");
+
+function authClient() {
+  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+}
+
+/** Turns a Supabase Auth error into an Error carrying its `code` and `status`. */
+function authError(error) {
+  return Object.assign(new Error(error.message), { code: error.code, status: error.status });
+}
+
+/** The parts of a Supabase session the app needs. */
+function toSession(session) {
+  return {
+    accessToken: session.access_token,
+    refreshToken: session.refresh_token,
+    expiresAt: session.expires_at,
+  };
+}
+
+/** The parts of a Supabase Auth user used to create the matching users row. */
+function toAuthUser(user) {
+  const metadata = user.user_metadata ?? {};
+  return {
+    authId: user.id,
+    email: user.email,
+    firstName: metadata.firstName ?? null,
+    lastName: metadata.lastName ?? null,
+  };
+}
+
+/**
+ * Creates an unconfirmed Supabase Auth user and emails them a sign-up code
+ * (the "Confirm signup" email template shows {{ .Token }}). Signing up again
+ * with an email that isn't confirmed yet sends a new code.
+ *
+ * Supabase hides whether an email is taken: depending on project settings it
+ * returns either an obfuscated user with no identities or the
+ * user_already_exists error. Both are reported as alreadyRegistered.
+ *
+ * @returns {Promise<{ authId: string|null, alreadyRegistered: boolean }>}
+ * @throws The Supabase error (with its `code`) for any other failure.
+ */
+async function signUpAuthUser({ email, password, firstName, lastName }) {
+  const { data, error } = await authClient().auth.signUp({
+    email,
+    password,
+    options: { data: { firstName, lastName } },
+  });
+
+  if (error) {
+    if (error.code === "user_already_exists") return { authId: null, alreadyRegistered: true };
+    throw authError(error);
+  }
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    return { authId: null, alreadyRegistered: true };
+  }
+  return { authId: data.user?.id ?? null, alreadyRegistered: false };
+}
+
+/**
+ * Checks the emailed sign-up code. A correct code confirms the account and
+ * signs the student in.
+ *
+ * @returns {Promise<{ authUser: object, session: object }>}
+ * @throws The Supabase error, e.g. code otp_expired for a wrong or old code.
+ */
+async function verifySignUpCode(email, code) {
+  const { data, error } = await authClient().auth.verifyOtp({ email, token: code, type: "email" });
+  if (error) throw authError(error);
+  return { authUser: toAuthUser(data.user), session: toSession(data.session) };
+}
+
+/** Emails a new sign-up code to an account that isn't confirmed yet. */
+async function resendSignUpCode(email) {
+  const { error } = await authClient().auth.resend({ type: "signup", email });
+  if (error) throw authError(error);
+}
+
+/**
+ * Signs in with an email and password. Supabase compares the password with
+ * its stored hash.
+ *
+ * @returns {Promise<{ authUser: object, session: object }>}
+ * @throws The Supabase error, e.g. invalid_credentials or email_not_confirmed.
+ */
+async function signInWithPassword(email, password) {
+  const { data, error } = await authClient().auth.signInWithPassword({ email, password });
+  if (error) throw authError(error);
+  return { authUser: toAuthUser(data.user), session: toSession(data.session) };
+}
+
+/** Swaps a refresh token for a new session, so the app stays logged in. */
+async function refreshSession(refreshToken) {
+  const { data, error } = await authClient().auth.refreshSession({ refresh_token: refreshToken });
+  if (error) throw authError(error);
+  return { authUser: toAuthUser(data.user), session: toSession(data.session) };
+}
+
+/**
+ * Finds who an access token belongs to. Supabase checks the token, so a
+ * forged or expired one is refused.
+ *
+ * @returns {Promise<object|null>} The auth user, or null for a bad token.
+ */
+async function getAuthUserFromToken(accessToken) {
+  // Reading a token doesn't sign the client in, so the shared client is fine.
+  const { data, error } = await supabase.auth.getUser(accessToken);
+  if (error || !data?.user) return null;
+  return toAuthUser(data.user);
+}
+
+async function getUserByAuthId(authId) {
+  const { data, error } = await supabase.from("users").select("*").eq("authId", authId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function createUser(user) {
+  const { data, error } = await supabase.from("users").insert(user).select().single();
+  if (error) throw error;
+  return data;
+}
 
 // --- Write operations ------------------------------------------------------
 
 async function createRating(rating) {
   const { data, error } = await supabase.from("ratings").insert(rating).select().maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function getRatingById(id) {
+  const { data, error } = await supabase.from("ratings").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function updateRating(id, changes) {
+  const { data, error } = await supabase.from("ratings").update(changes).eq("id", id).select().maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -212,8 +321,17 @@ module.exports = {
   getAllCategories,
   getAllNotifications,
   getNotificationsByUserId,
-  // createAuthUser,  // mock-only for now; see the note above
+  signUpAuthUser,
+  verifySignUpCode,
+  resendSignUpCode,
+  signInWithPassword,
+  refreshSession,
+  getAuthUserFromToken,
+  getUserByAuthId,
+  createUser,
   createRating,
+  getRatingById,
+  updateRating,
   deleteRating,
   createFavorite,
   deleteFavorite,

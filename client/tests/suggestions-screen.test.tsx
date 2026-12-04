@@ -6,6 +6,9 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { AppProvider, useAppData } from '@/context/app-context';
 import { SuggestionsScreen } from '@/screens/suggestions-screen';
 
+// Log-in needs no server: any @calvin.edu email logs in as user 1.
+jest.mock('@/services/auth-api', () => jest.requireActual('./support/fake-auth-api'));
+
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 

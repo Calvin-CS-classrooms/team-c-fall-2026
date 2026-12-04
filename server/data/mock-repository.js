@@ -2,7 +2,8 @@
 //
 // Wraps the bundled mock arrays in server/data-mock as async functions so the
 // business logic layer can call them identically to the Supabase repository.
-// Used when USE_MOCK_DATA=true.
+// Used only by the tests (USE_MOCK_DATA=true in jest.setup.js); the running
+// server always uses Supabase.
 
 const users = require("../data-mock/users");
 const locations = require("../data-mock/locations");
@@ -108,31 +109,114 @@ async function getNotificationsByUserId(userId) {
 }
 
 // --- Auth ------------------------------------------------------------------
+//
+// A stand-in for Supabase Auth. Every sign-up code is MOCK_SIGNUP_CODE, and
+// tokens are "mock-access-<authId>" / "mock-refresh-<authId>". Passwords are
+// kept in memory as given: this is test-only data and never leaves the process.
 
-// Mock sign-up adds the student to the mock users list (the same list login
-// looks emails up in), so a new account can log in straight away. It sends no
-// email, and the new users are forgotten when the server restarts.
-async function createAuthUser({ email, firstName, lastName }) {
+const MOCK_SIGNUP_CODE = "123456";
+const authUsers = [];
+let nextAuthId = 1;
+
+function authError(code, message, status = 400) {
+  return Object.assign(new Error(message), { code, status });
+}
+
+function toAuthUser(entry) {
+  return { authId: entry.authId, email: entry.email, firstName: entry.firstName, lastName: entry.lastName };
+}
+
+function sessionFor(entry) {
+  return {
+    authUser: toAuthUser(entry),
+    session: {
+      accessToken: `mock-access-${entry.authId}`,
+      refreshToken: `mock-refresh-${entry.authId}`,
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    },
+  };
+}
+
+function findAuthUser(email) {
+  return authUsers.find((entry) => entry.email === String(email).toLowerCase());
+}
+
+async function signUpAuthUser({ email, password, firstName, lastName }) {
   await delay();
-  const taken = users.some((user) => String(user.email).toLowerCase() === email.toLowerCase());
-  if (taken) return { userId: null, alreadyRegistered: true, emailSent: false };
-
-  const user = {
-    id: Math.max(0, ...users.map((existing) => existing.id)) + 1,
+  const existing = findAuthUser(email);
+  if (existing?.confirmed) return { authId: null, alreadyRegistered: true };
+  if (existing) {
+    Object.assign(existing, { password, firstName, lastName });
+    return { authId: existing.authId, alreadyRegistered: false };
+  }
+  const entry = {
+    authId: `mock-auth-${nextAuthId++}`,
+    email: email.toLowerCase(),
+    password,
     firstName,
     lastName,
-    email,
+    confirmed: false,
+  };
+  authUsers.push(entry);
+  return { authId: entry.authId, alreadyRegistered: false };
+}
+
+async function verifySignUpCode(email, code) {
+  await delay();
+  const entry = findAuthUser(email);
+  if (!entry || code !== MOCK_SIGNUP_CODE) throw authError("otp_expired", "Token has expired or is invalid", 403);
+  entry.confirmed = true;
+  return sessionFor(entry);
+}
+
+async function resendSignUpCode(email) {
+  await delay();
+  const entry = findAuthUser(email);
+  if (entry?.confirmed) throw authError("email_already_confirmed", "Email already confirmed");
+}
+
+async function signInWithPassword(email, password) {
+  await delay();
+  const entry = findAuthUser(email);
+  if (!entry || entry.password !== password) throw authError("invalid_credentials", "Invalid login credentials");
+  if (!entry.confirmed) throw authError("email_not_confirmed", "Email not confirmed");
+  return sessionFor(entry);
+}
+
+async function refreshSession(refreshToken) {
+  await delay();
+  const entry = authUsers.find((candidate) => `mock-refresh-${candidate.authId}` === refreshToken);
+  if (!entry) throw authError("refresh_token_not_found", "Invalid Refresh Token", 400);
+  return sessionFor(entry);
+}
+
+async function getAuthUserFromToken(accessToken) {
+  await delay();
+  const entry = authUsers.find((candidate) => `mock-access-${candidate.authId}` === accessToken);
+  return entry?.confirmed ? toAuthUser(entry) : null;
+}
+
+async function getUserByAuthId(authId) {
+  await delay();
+  return users.find((user) => user.authId === authId) ?? null;
+}
+
+async function createUser(fields) {
+  await delay();
+  const user = {
+    id: Math.max(0, ...users.map((existing) => existing.id)) + 1,
+    lastName: null,
     createdAt: new Date().toISOString(),
-    // No confirmation email in mock mode, so the account is usable at once.
-    isVerified: true,
+    isVerified: false,
     isAnonymous: false,
     hasLocationAccess: false,
     numRatings: 0,
-    allowsNotifications: true,
+    allowsNotifications: false,
     deletionScheduledFor: null,
+    ...fields,
   };
   users.push(user);
-  return { userId: user.id, alreadyRegistered: false, emailSent: false };
+  return user;
 }
 
 // --- Write operations (mock) ----------------------------------------------
@@ -142,6 +226,19 @@ async function createRating(rating) {
   const next = { ...rating, id: Math.max(0, ...ratings.map((r) => r.id)) + 1 };
   ratings.push(next);
   return next;
+}
+
+async function getRatingById(id) {
+  await delay();
+  return ratings.find((r) => String(r.id) === String(id)) ?? null;
+}
+
+async function updateRating(id, changes) {
+  await delay();
+  const rating = ratings.find((r) => String(r.id) === String(id));
+  if (!rating) return null;
+  Object.assign(rating, changes);
+  return rating;
 }
 
 async function deleteRating(id) {
@@ -192,8 +289,18 @@ module.exports = {
   getAllCategories,
   getAllNotifications,
   getNotificationsByUserId,
-  createAuthUser,
+  MOCK_SIGNUP_CODE,
+  signUpAuthUser,
+  verifySignUpCode,
+  resendSignUpCode,
+  signInWithPassword,
+  refreshSession,
+  getAuthUserFromToken,
+  getUserByAuthId,
+  createUser,
   createRating,
+  getRatingById,
+  updateRating,
   deleteRating,
   createFavorite,
   deleteFavorite,

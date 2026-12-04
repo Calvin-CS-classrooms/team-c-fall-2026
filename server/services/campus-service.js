@@ -194,6 +194,14 @@ async function createRating(rating) {
   return repository.createRating(rating);
 }
 
+async function getRatingById(id) {
+  return repository.getRatingById(id);
+}
+
+async function updateRating(id, changes) {
+  return repository.updateRating(id, changes);
+}
+
 async function deleteRating(id) {
   return repository.deleteRating(id);
 }
@@ -228,6 +236,8 @@ module.exports = {
   getCategories,
   getNotificationsByUserId,
   createRating,
+  getRatingById,
+  updateRating,
   deleteRating,
   createFavorite,
   deleteFavorite,

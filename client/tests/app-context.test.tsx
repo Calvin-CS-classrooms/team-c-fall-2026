@@ -4,7 +4,16 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { AppProvider, useAppData } from '@/context/app-context';
 import { initialRatings, setInitialRatings } from '@/data/ratings';
 import { spaces } from '@/data/spaces';
+import { ApiError } from '@/services/api-client';
 import type { NewRatingInput } from '@/types';
+
+// Log-in needs no server: any @calvin.edu email logs in as user 1.
+jest.mock('@/services/auth-api', () => jest.requireActual('./support/fake-auth-api'));
+const fakeAuth = jest.requireMock('@/services/auth-api') as { logIn: jest.Mock };
+
+beforeEach(() => {
+  fakeAuth.logIn.mockClear();
+});
 
 function ContextProbe() {
   const data = useAppData();
@@ -29,7 +38,7 @@ function ContextProbe() {
         onPress={() => data.logIn('student@calvin.edu', 'password123')}
       />
       <Pressable testID="create-invalid-account" onPress={() => data.logIn('student@gmail.com', 'password123')} />
-      <Pressable testID="log-in-short-password" onPress={() => data.logIn('student@calvin.edu', '123')} />
+      <Pressable testID="log-in-no-password" onPress={() => data.logIn('student@calvin.edu', '')} />
       <Pressable testID="log-out" onPress={data.logOut} />
       <Text testID="account-name">
         {data.account ? [data.account.firstName, data.account.lastName].filter(Boolean).join(' ') : 'none'}
@@ -182,7 +191,7 @@ describe('AppProvider', () => {
     expect(afterDelete).toBe(before);
   });
 
-  it('only logs in Calvin emails with a long-enough password, and logs out', async () => {
+  it('only logs in Calvin emails with a password, and logs out', async () => {
     const view = renderContext();
 
     await act(async () => {
@@ -191,9 +200,11 @@ describe('AppProvider', () => {
     expect(getNode(view, 'account-email').props.children).toBe('none');
 
     await act(async () => {
-      await getNode(view, 'log-in-short-password').props.onPress();
+      await getNode(view, 'log-in-no-password').props.onPress();
     });
     expect(getNode(view, 'account-email').props.children).toBe('none');
+    // Neither reached the server.
+    expect(fakeAuth.logIn).not.toHaveBeenCalled();
 
     await logInAs(view);
     expect(getNode(view, 'account-email').props.children).toBe('student@calvin.edu');
@@ -201,6 +212,52 @@ describe('AppProvider', () => {
 
     act(() => getNode(view, 'log-out').props.onPress());
     expect(getNode(view, 'account-email').props.children).toBe('none');
+  });
+
+  it("returns the server's message and stays logged out when log-in fails", async () => {
+    fakeAuth.logIn.mockRejectedValueOnce(new ApiError(401, 'Email or password is incorrect.', 'password'));
+    let captured: unknown;
+    function Capture() {
+      const { logIn } = useAppData();
+      return <Pressable testID="capture-log-in" onPress={async () => (captured = await logIn('a@calvin.edu', 'x'))} />;
+    }
+    let view!: ReactTestRenderer;
+    act(() => {
+      view = create(
+        <AppProvider>
+          <Capture />
+        </AppProvider>,
+      );
+    });
+
+    await act(async () => {
+      await getNode(view, 'capture-log-in').props.onPress();
+    });
+
+    expect(captured).toEqual({ message: 'Email or password is incorrect.', needsCode: false });
+  });
+
+  it('says when the account still needs its sign-up code', async () => {
+    fakeAuth.logIn.mockRejectedValueOnce(new ApiError(403, 'Please confirm your email.', 'code'));
+    let captured: unknown;
+    function Capture() {
+      const { logIn } = useAppData();
+      return <Pressable testID="capture-log-in" onPress={async () => (captured = await logIn('a@calvin.edu', 'x'))} />;
+    }
+    let view!: ReactTestRenderer;
+    act(() => {
+      view = create(
+        <AppProvider>
+          <Capture />
+        </AppProvider>,
+      );
+    });
+
+    await act(async () => {
+      await getNode(view, 'capture-log-in').props.onPress();
+    });
+
+    expect(captured).toEqual({ message: 'Please confirm your email.', needsCode: true });
   });
 
   it("does not let a user delete another student's rating", async () => {
