@@ -14,6 +14,8 @@ const amenities = require("../data-mock/amenities");
 const categories = require("../data-mock/categories");
 const notifications = require("../data-mock/notifications");
 
+const suggestions = [];
+
 // Simulate a small network/db latency so async behavior matches Supabase.
 const delay = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms));
 

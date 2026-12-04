@@ -10,7 +10,7 @@ jest.mock("@supabase/supabase-js", () => ({
 // config/supabase.js refuses to load without credentials, so give it placeholders.
 process.env.SUPABASE_URL = "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
-// eslint-disable-next-line no-unused-vars
+
 const { createAuthUser } = require("../data/supabase-repository");
 
 const input = { email: "jane@calvin.edu", password: "correct horse", firstName: "Jane", lastName: "Doe" };

@@ -4,7 +4,6 @@
 const locations = require("../data-mock/locations");
 
 // These must match the client types in client/src/types/index.ts.
-const NOISE_LEVELS = ["whisper", "lowBuzz", "social", "loud"];
 
 describe("Location mock data", () => {
 

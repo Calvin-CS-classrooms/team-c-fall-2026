@@ -49,6 +49,8 @@ jobs:
       # so no database credentials are needed in CI.
       - name: Run tests
         run: npm test
+      - name: Lint server
+        run: npm run lint
       - name: Check the server starts
         run: |
           USE_MOCK_DATA=true node index.js &
