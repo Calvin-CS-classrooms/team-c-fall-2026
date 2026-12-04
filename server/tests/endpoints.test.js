@@ -5,9 +5,6 @@ const request = require("supertest");
 const app = require("../app");
 const mockSpaces = require("../data-mock/spaces");
 const mockRatings = require("../data-mock/ratings");
-const mockFloors = require("../data-mock/floors");
-const mockFavorites = require("../data-mock/favorites");
-const mockNotifications = require("../data-mock/notifications");
 const mockAmenities = require("../data-mock/amenities");
 const mockCategories = require("../data-mock/categories");
 
