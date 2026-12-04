@@ -1,6 +1,6 @@
 // Tests the maths behind the crowd-rating slider: turning a touch position or
 // a drag into a value, snapping to steps, and stepping for screen readers.
-import { DRAG_THRESHOLD_PX, isHorizontalDrag, SLIDER_STEP, stepValue, valueFromDrag, valueFromPosition } from '@/utils/slider';
+import { DRAG_THRESHOLD_PX, hasStartedDrag, SLIDER_STEP, stepValue, valueFromDrag, valueFromPosition } from '@/utils/slider';
 
 describe('valueFromPosition', () => {
   it('turns a position on the track into a percentage, snapped to the step', () => {
@@ -68,15 +68,10 @@ describe('stepValue', () => {
   });
 });
 
-describe('isHorizontalDrag', () => {
+describe('hasStartedDrag', () => {
   it('ignores tiny movements, so resting a finger on the slider changes nothing', () => {
-    expect(isHorizontalDrag(DRAG_THRESHOLD_PX - 1, 0)).toBe(false);
-    expect(isHorizontalDrag(DRAG_THRESHOLD_PX, 0)).toBe(true);
-    expect(isHorizontalDrag(-DRAG_THRESHOLD_PX, 0)).toBe(true);
-  });
-
-  it('ignores mostly vertical movements, which are the page scrolling', () => {
-    expect(isHorizontalDrag(12, 30)).toBe(false);
-    expect(isHorizontalDrag(30, 12)).toBe(true);
+    expect(hasStartedDrag(DRAG_THRESHOLD_PX - 1)).toBe(false);
+    expect(hasStartedDrag(DRAG_THRESHOLD_PX)).toBe(true);
+    expect(hasStartedDrag(-DRAG_THRESHOLD_PX)).toBe(true);
   });
 });

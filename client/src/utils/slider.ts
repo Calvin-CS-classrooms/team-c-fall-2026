@@ -8,14 +8,16 @@ export const SLIDER_STEP = 10;
 
 /**
  * How far (in pixels) a finger must move sideways before it counts as dragging
- * the slider. Smaller movements, and mostly vertical ones (scrolling the page),
- * leave the value alone.
+ * the slider, so a finger resting on it doesn't nudge the value.
  */
 export const DRAG_THRESHOLD_PX = 8;
 
-/** Whether a movement of (dx, dy) pixels is a deliberate sideways drag. */
-export function isHorizontalDrag(dx: number, dy: number, threshold = DRAG_THRESHOLD_PX): boolean {
-  return Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy);
+/**
+ * Whether a finger that has moved `dx` pixels sideways is dragging. Only the
+ * sideways distance counts: moving up or down at the same time doesn't stop it.
+ */
+export function hasStartedDrag(dx: number, threshold = DRAG_THRESHOLD_PX): boolean {
+  return Math.abs(dx) >= threshold;
 }
 
 function clampAndSnap(value: number, step: number): number {
