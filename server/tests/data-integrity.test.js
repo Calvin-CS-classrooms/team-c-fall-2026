@@ -16,7 +16,6 @@ const locationIds = new Set(locations.map((l) => l.id));
 const spaceIds = new Set(spaces.map((s) => s.id));
 const floorIds = new Set(floors.map((f) => f.id));
 const categoryIds = new Set(categories.map((c) => c.id));
-const amenityIds = new Set(amenities.map((a) => a.id));
 const userIds = new Set([1, 2, 3, 4]);
 
 describe("Spaces mock data", () => {
