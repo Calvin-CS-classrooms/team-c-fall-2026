@@ -50,7 +50,13 @@ describe("ratings", () => {
       .send({ ...rating, userId: 1, isAnonymous: true });
 
     expect(response.statusCode).toBe(201);
-    expect(response.body).toMatchObject({ ...rating, userId: alice.user.id, isAnonymous: true, numUpvotes: 0 });
+    expect(response.body).toMatchObject({
+      ...rating,
+      userId: alice.user.id,
+      isAnonymous: true,
+      numUpvotes: 0,
+      createdAt: expect.any(String),
+    });
   });
 
   test("POST saves isAnonymous as false when it isn't given", async () => {
@@ -119,7 +125,7 @@ describe("favorites", () => {
       .send({ userId: 1, spaceId: 6 });
 
     expect(response.statusCode).toBe(201);
-    expect(response.body).toEqual({ userId: alice.user.id, spaceId: 6 });
+    expect(response.body).toEqual({ userId: alice.user.id, spaceId: 6, createdAt: expect.any(String) });
   });
 
   test("POST rejects a bad spaceId", async () => {
@@ -165,6 +171,9 @@ describe("suggestions", () => {
       name: "Window nook",
       description: "Sunny",
       type: "addition",
+      numUpvotes: 0,
+      status: "processed",
+      createdAt: expect.any(String),
     });
   });
 

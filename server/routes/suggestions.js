@@ -32,6 +32,9 @@ router.post("/", requireAuth, async (req, res) => {
       name: name.trim(),
       description: description ?? null,
       type,
+      createdAt: new Date().toISOString(),
+      numUpvotes: 0,
+      status: "processed",
     });
     res.status(201).json(suggestion);
   } catch (err) {

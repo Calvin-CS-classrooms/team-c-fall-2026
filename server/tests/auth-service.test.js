@@ -103,6 +103,14 @@ describe("createAccount", () => {
     await expect(createAccount(valid)).rejects.toMatchObject({ status, message: expect.stringMatching(message) });
   });
 
+  test("explains when Supabase can't send the email (e.g. wrong SMTP settings)", async () => {
+    repository.signUpAuthUser.mockRejectedValue(
+      Object.assign(new Error("Error sending confirmation email"), { status: 500, code: "unexpected_failure" }),
+    );
+
+    await expect(createAccount(valid)).rejects.toMatchObject({ status: 502, message: expect.stringMatching(/SMTP/) });
+  });
+
   test("passes unexpected errors through unchanged", async () => {
     const unexpected = new Error("connection reset");
     repository.signUpAuthUser.mockRejectedValue(unexpected);
@@ -123,7 +131,14 @@ describe("verifyAccount", () => {
       email: "jane.doe@calvin.edu",
       firstName: "Jane",
       lastName: "Doe",
+      // Every column is sent: the live table has no defaults.
+      createdAt: expect.any(String),
       isVerified: true,
+      isAnonymous: false,
+      hasLocationAccess: false,
+      numRatings: 0,
+      allowsNotifications: false,
+      deletionScheduledFor: null,
     });
     expect(result).toEqual({ user: expect.objectContaining({ id: 7, authId: "uuid-1" }), session });
   });

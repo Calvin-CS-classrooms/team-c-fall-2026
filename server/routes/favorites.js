@@ -35,7 +35,7 @@ router.post("/", requireAuth, async (req, res) => {
   }
 
   try {
-    const favorite = await createFavorite({ userId: req.user.id, spaceId });
+    const favorite = await createFavorite({ userId: req.user.id, spaceId, createdAt: new Date().toISOString() });
     res.status(201).json(favorite);
   } catch (err) {
     res.status(500).json({ error: err.message });

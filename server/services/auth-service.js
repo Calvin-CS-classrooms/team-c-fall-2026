@@ -20,6 +20,11 @@ const SIGNUP_CODE = /^\d{6,8}$/;
 
 const RATE_LIMITED = [429, "Too many emails were sent recently. Please wait a few minutes and try again."];
 
+const EMAIL_SEND_FAILED = [
+  502,
+  "We couldn't send the email. In Supabase, check Authentication -> Emails -> SMTP settings (sender address, username and app password).",
+];
+
 // Supabase Auth error codes -> what to tell the student.
 const SUPABASE_ERRORS = {
   weak_password: [400, "That password is too weak. Try a longer one with a mix of letters and numbers.", "password"],
@@ -45,6 +50,9 @@ async function withAuthErrors(call) {
   } catch (err) {
     const known = SUPABASE_ERRORS[err?.code];
     if (known) throw new AppError(...known);
+    // Supabase answers 500 "Error sending confirmation email" (no specific
+    // code) when its email server refuses, e.g. a wrong SMTP password.
+    if (/error sending .*email/i.test(err?.message ?? "")) throw new AppError(...EMAIL_SEND_FAILED);
     throw err;
   }
 }
@@ -72,12 +80,19 @@ async function userForAuthAccount(authUser) {
   const sameEmail = await repository.getUserByEmail(authUser.email);
   if (sameEmail) return repository.updateUser(sameEmail.id, { authId: authUser.authId, isVerified: true });
 
+  // Every column is given: the live table has no defaults for them.
   return repository.createUser({
     authId: authUser.authId,
     email: authUser.email,
     firstName: authUser.firstName || authUser.email.split("@")[0],
     lastName: authUser.lastName || null,
+    createdAt: new Date().toISOString(),
     isVerified: true,
+    isAnonymous: false,
+    hasLocationAccess: false,
+    numRatings: 0,
+    allowsNotifications: false,
+    deletionScheduledFor: null,
   });
 }
 

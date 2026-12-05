@@ -46,7 +46,7 @@ router.get("/space/:spaceId", async (req, res) => {
 });
 
 // Create a rating for the logged-in student. The author is taken from the
-// access token, not the body; the database fills in id and createdAt.
+// access token, not the body; the database fills in the id.
 router.post("/", requireAuth, async (req, res) => {
   const { spaceId, numStars, crowdRating, perceivedNoise, description, isAnonymous } = req.body ?? {};
   const rating = { userId: req.user.id, spaceId, numStars, crowdRating, perceivedNoise, description, isAnonymous };
@@ -64,6 +64,7 @@ router.post("/", requireAuth, async (req, res) => {
       description: description ?? "",
       isAnonymous: isAnonymous ?? false,
       numUpvotes: 0,
+      createdAt: new Date().toISOString(),
     });
     res.status(201).json(created);
   } catch (err) {
