@@ -4,7 +4,7 @@ import { setCategories } from '@/data/categories';
 import { setLocations } from '@/data/locations';
 import { setInitialRatings } from '@/data/ratings';
 import { setSpaces } from '@/data/spaces';
-import { fetchJson } from '@/services/api-client';
+import { authFetchJson, fetchJson } from '@/services/api-client';
 import { fetchLocations } from '@/services/locations-api';
 import type {
   Category,
@@ -27,16 +27,16 @@ export type ApiSpace = Omit<Space, 'image' | 'currentNoiseLevel'> & {
 /** A location as the server sends it, with its spaces (and floors) nested inside. */
 export type ApiLocation = Location & { spaces?: ApiSpace[]; floors?: unknown[] };
 
-/** Fetches a user by email from GET /api/users/by-email/:email. */
-export function fetchUserByEmail(email: string): Promise<User> {
-  return fetchJson<User>(`/api/users/by-email/${encodeURIComponent(email)}`);
-}
+// Writes send the logged-in student's access token (authFetchJson); the
+// server takes the student from the token, not from the body.
 
-/** Updates a user's account fields via PATCH /api/users/:id. */
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+/** Updates your own account fields via PATCH /api/users/:id. */
 export function updateUser(id: number, changes: Partial<User>): Promise<User> {
-  return fetchJson<User>(`/api/users/${id}`, {
+  return authFetchJson<User>(`/api/users/${id}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: JSON_HEADERS,
     body: JSON.stringify(changes),
   });
 }
@@ -51,48 +51,56 @@ export function fetchCategories(): Promise<Category[]> {
   return fetchJson<Category[]>('/api/reference/categories');
 }
 
-/** The fields needed to create a rating (server fills in id). */
-export type NewRatingPayload = NewRatingInput & { userId: number; createdAt: string; numUpvotes: number };
-
-/** Submits a new rating to POST /api/ratings. */
-export function submitRating(rating: NewRatingPayload): Promise<Rating> {
-  return fetchJson<Rating>('/api/ratings', {
+/** Saves a new rating for the logged-in student via POST /api/ratings (server fills in id and createdAt). */
+export function submitRating(rating: NewRatingInput): Promise<Rating> {
+  return authFetchJson<Rating>('/api/ratings', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: JSON_HEADERS,
     body: JSON.stringify(rating),
   });
 }
 
-/** Deletes a rating via DELETE /api/ratings/:id. */
-export function deleteRating(id: number): Promise<void> {
-  return fetchJson<void>(`/api/ratings/${id}`, { method: 'DELETE' });
-}
-
-/** Creates a favorite via POST /api/favorites. */
-export function createFavorite(favorite: Favorites): Promise<Favorites> {
-  return fetchJson<Favorites>('/api/favorites', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(favorite),
+/** Shows or hides your name on one of your ratings via PATCH /api/ratings/:id. */
+export function updateRatingAnonymity(id: number, isAnonymous: boolean): Promise<Rating> {
+  return authFetchJson<Rating>(`/api/ratings/${id}`, {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ isAnonymous }),
   });
 }
 
-/** Removes a favorite via DELETE /api/favorites/:userId/:spaceId. */
-export function deleteFavorite(userId: number, spaceId: number): Promise<void> {
-  return fetchJson<void>(`/api/favorites/${userId}/${spaceId}`, { method: 'DELETE' });
+/** Deletes one of your ratings via DELETE /api/ratings/:id. */
+export function deleteRating(id: number): Promise<void> {
+  return authFetchJson<void>(`/api/ratings/${id}`, { method: 'DELETE' });
 }
 
-/** The fields needed to create a spot suggestion (server fills in id). */
-export type NewSpotSuggestionInput = Pick<
-  SpotSuggestion,
-  'userId' | 'locationId' | 'name' | 'description' | 'type' | 'createdAt' | 'numUpvotes' | 'status'
->;
+/** Fetches a student's favorites from GET /api/favorites/user/:userId. */
+export function fetchFavorites(userId: number): Promise<Favorites[]> {
+  return fetchJson<Favorites[]>(`/api/favorites/user/${userId}`);
+}
 
-/** Submits a spot suggestion via POST /api/suggestions. */
-export function createSpotSuggestion(suggestion: NewSpotSuggestionInput): Promise<SpotSuggestion> {
-  return fetchJson<SpotSuggestion>('/api/suggestions', {
+/** Favorites a space for the logged-in student via POST /api/favorites. */
+export function createFavorite(spaceId: number): Promise<Favorites> {
+  return authFetchJson<Favorites>('/api/favorites', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ spaceId }),
+  });
+}
+
+/** Removes one of your favorites via DELETE /api/favorites/:userId/:spaceId. */
+export function deleteFavorite(userId: number, spaceId: number): Promise<void> {
+  return authFetchJson<void>(`/api/favorites/${userId}/${spaceId}`, { method: 'DELETE' });
+}
+
+/** The fields needed to create a spot suggestion (server fills in the rest). */
+export type NewSpotSuggestionInput = Pick<SpotSuggestion, 'locationId' | 'name' | 'description' | 'type'>;
+
+/** Saves a spot suggestion from the logged-in student via POST /api/suggestions. */
+export function createSpotSuggestion(suggestion: NewSpotSuggestionInput): Promise<SpotSuggestion> {
+  return authFetchJson<SpotSuggestion>('/api/suggestions', {
+    method: 'POST',
+    headers: JSON_HEADERS,
     body: JSON.stringify(suggestion),
   });
 }

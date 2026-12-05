@@ -11,7 +11,7 @@ const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   throw new Error(
     "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Copy server/.env.example to server/.env " +
-    "and fill them in, or set USE_MOCK_DATA=true to run without a database."
+    "and fill them in. (Mock data is only used by the tests.)"
   );
 }
 

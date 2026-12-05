@@ -7,6 +7,9 @@ import { SUCCESS_TOAST_MS, SuccessToast } from '@/components/success-toast';
 import { AppProvider, useAppData } from '@/context/app-context';
 import type { NewRatingInput } from '@/types';
 
+// Log-in needs no server: any @calvin.edu email logs in as user 1.
+jest.mock('@/services/auth-api', () => jest.requireActual('./support/fake-auth-api'));
+
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },

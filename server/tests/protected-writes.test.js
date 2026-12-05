@@ -1,0 +1,216 @@
+// Tests that every write needs an access token, takes the student from the
+// token (never the body), and only changes the student's own data. Runs
+// against the mock data layer (USE_MOCK_DATA=true in jest.setup.js).
+
+const request = require("supertest");
+const app = require("../app");
+const { logInAs } = require("./support/auth");
+
+const rating = { spaceId: 6, numStars: 4, crowdRating: 40, perceivedNoise: "lowBuzz", description: "Nice" };
+
+let alice;
+let bob;
+
+beforeAll(async () => {
+  alice = await logInAs(app, "alice.writes@calvin.edu", "Alice");
+  bob = await logInAs(app, "bob.writes@calvin.edu", "Bob");
+});
+
+describe("without a token", () => {
+
+  test.each([
+    ["POST /api/ratings", (r) => r.post("/api/ratings").send(rating)],
+    ["PATCH /api/ratings/1", (r) => r.patch("/api/ratings/1").send({ isAnonymous: true })],
+    ["DELETE /api/ratings/1", (r) => r.delete("/api/ratings/1")],
+    ["POST /api/favorites", (r) => r.post("/api/favorites").send({ spaceId: 6 })],
+    ["DELETE /api/favorites/1/6", (r) => r.delete("/api/favorites/1/6")],
+    ["POST /api/suggestions", (r) => r.post("/api/suggestions").send({ locationId: 1, name: "Nook", type: "addition" })],
+    ["PATCH /api/users/1", (r) => r.patch("/api/users/1").send({ allowsNotifications: true })],
+  ])("%s returns 401", async (_label, send) => {
+    const response = await send(request(app));
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body.error).toMatch(/log in/i);
+  });
+
+  test("a forged token returns 401", async () => {
+    const response = await request(app).post("/api/ratings").set("Authorization", "Bearer forged").send(rating);
+
+    expect(response.statusCode).toBe(401);
+  });
+
+});
+
+describe("ratings", () => {
+
+  test("POST saves the rating for the token's student, ignoring any userId in the body", async () => {
+    const response = await request(app)
+      .post("/api/ratings")
+      .set("Authorization", alice.auth)
+      .send({ ...rating, userId: 1, isAnonymous: true });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.body).toMatchObject({
+      ...rating,
+      userId: alice.user.id,
+      isAnonymous: true,
+      numUpvotes: 0,
+      createdAt: expect.any(String),
+    });
+  });
+
+  test("POST saves isAnonymous as false when it isn't given", async () => {
+    const response = await request(app).post("/api/ratings").set("Authorization", alice.auth).send(rating);
+
+    expect(response.body.isAnonymous).toBe(false);
+  });
+
+  test("PATCH lets the author change isAnonymous", async () => {
+    const { body: created } = await request(app).post("/api/ratings").set("Authorization", alice.auth).send(rating);
+    const response = await request(app)
+      .patch(`/api/ratings/${created.id}`)
+      .set("Authorization", alice.auth)
+      .send({ isAnonymous: true });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.isAnonymous).toBe(true);
+  });
+
+  test("PATCH rejects a non-boolean isAnonymous", async () => {
+    const response = await request(app)
+      .patch("/api/ratings/1")
+      .set("Authorization", alice.auth)
+      .send({ isAnonymous: "yes" });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  test("PATCH and DELETE return 403 for someone else's rating", async () => {
+    const { body: created } = await request(app).post("/api/ratings").set("Authorization", alice.auth).send(rating);
+
+    const patch = await request(app)
+      .patch(`/api/ratings/${created.id}`)
+      .set("Authorization", bob.auth)
+      .send({ isAnonymous: true });
+    const remove = await request(app).delete(`/api/ratings/${created.id}`).set("Authorization", bob.auth);
+
+    expect(patch.statusCode).toBe(403);
+    expect(remove.statusCode).toBe(403);
+  });
+
+  test("DELETE removes your own rating", async () => {
+    const { body: created } = await request(app).post("/api/ratings").set("Authorization", alice.auth).send(rating);
+
+    const response = await request(app).delete(`/api/ratings/${created.id}`).set("Authorization", alice.auth);
+    const ratings = await request(app).get("/api/ratings");
+
+    expect(response.statusCode).toBe(204);
+    expect(ratings.body.some((entry) => entry.id === created.id)).toBe(false);
+  });
+
+  test("DELETE returns 404 for a rating that doesn't exist", async () => {
+    const response = await request(app).delete("/api/ratings/99999").set("Authorization", alice.auth);
+
+    expect(response.statusCode).toBe(404);
+  });
+
+});
+
+describe("favorites", () => {
+
+  test("POST saves the favorite for the token's student", async () => {
+    const response = await request(app)
+      .post("/api/favorites")
+      .set("Authorization", alice.auth)
+      .send({ userId: 1, spaceId: 6 });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.body).toEqual({ userId: alice.user.id, spaceId: 6, createdAt: expect.any(String) });
+  });
+
+  test("POST rejects a bad spaceId", async () => {
+    const response = await request(app).post("/api/favorites").set("Authorization", alice.auth).send({ spaceId: "x" });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  test("DELETE removes your own favorite", async () => {
+    await request(app).post("/api/favorites").set("Authorization", alice.auth).send({ spaceId: 7 });
+
+    const response = await request(app)
+      .delete(`/api/favorites/${alice.user.id}/7`)
+      .set("Authorization", alice.auth);
+    const favorites = await request(app).get(`/api/favorites/user/${alice.user.id}`);
+
+    expect(response.statusCode).toBe(204);
+    expect(favorites.body.some((favorite) => favorite.spaceId === 7)).toBe(false);
+  });
+
+  test("DELETE returns 403 for someone else's favorites", async () => {
+    const response = await request(app)
+      .delete(`/api/favorites/${alice.user.id}/6`)
+      .set("Authorization", bob.auth);
+
+    expect(response.statusCode).toBe(403);
+  });
+
+});
+
+describe("suggestions", () => {
+
+  test("POST saves the suggestion for the token's student", async () => {
+    const response = await request(app)
+      .post("/api/suggestions")
+      .set("Authorization", alice.auth)
+      .send({ userId: 1, locationId: 1, name: "  Window nook ", description: "Sunny", type: "addition" });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.body).toMatchObject({
+      userId: alice.user.id,
+      locationId: 1,
+      name: "Window nook",
+      description: "Sunny",
+      type: "addition",
+      numUpvotes: 0,
+      status: "processed",
+      createdAt: expect.any(String),
+    });
+  });
+
+  test.each([
+    ["a missing name", { locationId: 1, type: "addition" }],
+    ["a bad locationId", { locationId: "x", name: "Nook", type: "addition" }],
+    ["an unknown type", { locationId: 1, name: "Nook", type: "other" }],
+  ])("POST rejects %s", async (_label, body) => {
+    const response = await request(app).post("/api/suggestions").set("Authorization", alice.auth).send(body);
+
+    expect(response.statusCode).toBe(400);
+  });
+
+});
+
+describe("users", () => {
+
+  test("PATCH returns 403 for someone else's account", async () => {
+    const response = await request(app)
+      .patch(`/api/users/${alice.user.id}`)
+      .set("Authorization", bob.auth)
+      .send({ allowsNotifications: true });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  test.each([
+    ["a field students can't change", { email: "new@calvin.edu" }],
+    ["a wrong type", { allowsNotifications: "yes" }],
+    ["nothing", {}],
+  ])("PATCH rejects %s", async (_label, body) => {
+    const response = await request(app)
+      .patch(`/api/users/${alice.user.id}`)
+      .set("Authorization", alice.auth)
+      .send(body);
+
+    expect(response.statusCode).toBe(400);
+  });
+
+});

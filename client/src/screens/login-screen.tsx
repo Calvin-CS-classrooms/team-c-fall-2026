@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
@@ -17,8 +17,9 @@ import { toCalvinEmail } from '@/utils/calvin-email';
 /**
  * Login screen: the sign-in view shown to signed-out users. Contains input
  * fields for the Calvin email and password, a show/hide password toggle, and
- * a sign-in button. Only @calvin.edu accounts are accepted. A link under the
- * button opens the Create account screen.
+ * a sign-in button. Only @calvin.edu accounts are accepted, and the server
+ * checks the password. A link under the button opens the Create account
+ * screen; an account that never entered its sign-up code gets a link to do so.
  */
 export function LoginScreen() {
   const router = useRouter();
@@ -30,13 +31,26 @@ export function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   // Validation/login error message to display, if any.
   const [error, setError] = useState('');
+  // Set when the account exists but its email wasn't confirmed with the code.
+  const [needsCode, setNeedsCode] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   // Attempts to log in and surfaces any error returned by the auth logic.
   const handleLogIn = async () => {
+    if (busy) return;
     setError('');
+    setNeedsCode(false);
+    setBusy(true);
     const result = await logIn(toCalvinEmail(username), password);
-    setError(result ?? '');
+    // On success the app switches to the tabs and this screen goes away.
+    if (result) {
+      setError(result.message);
+      setNeedsCode(Boolean(result.needsCode));
+      setBusy(false);
+    }
   };
+
+  const enterCode = () => router.push({ pathname: '/signup', params: { email: toCalvinEmail(username) } });
 
   return (
     <SafeAreaView style={styles.container}>
@@ -95,8 +109,17 @@ export function LoginScreen() {
             </View>
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {needsCode ? (
+              <Pressable onPress={enterCode} accessibilityRole="link" style={styles.signUpRow}>
+                <Text style={styles.signUpLink}>Enter your code</Text>
+              </Pressable>
+            ) : null}
 
-            <ActionButton label="Log In" icon="log-in-outline" onPress={handleLogIn} />
+            {busy ? (
+              <ActivityIndicator color={Colors.maroon} accessibilityLabel="Logging in" />
+            ) : (
+              <ActionButton label="Log In" icon="log-in-outline" onPress={handleLogIn} />
+            )}
             <Pressable
               onPress={() => router.push('/signup')}
               accessibilityRole="link"

@@ -5,12 +5,24 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
 // Give up quickly when the server isn't running so the app can fall back to bundled data.
 const REQUEST_TIMEOUT_MS = 3000;
 
+/** An error response from the API, carrying the server's message and, when given, the form field it is about. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly field?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 /**
  * Fetches `path` (e.g. "/api/ratings") from the API server and parses the JSON body.
  *
  * Rejects when the request takes longer than 3 seconds (the request is
  * aborted), when the network fails, when the server answers with a non-2xx
- * status ("API returned 500"), or when the body is not valid JSON.
+ * status (an ApiError, "API returned 500"), or when the body is not valid JSON.
  */
 export async function fetchJson<T>(
   path: string,
@@ -28,7 +40,7 @@ export async function fetchJson<T>(
   }
 
   if (!response.ok) {
-    throw new Error(`API returned ${response.status}`);
+    throw new ApiError(response.status, `API returned ${response.status}`);
   }
 
   // DELETE and 204 responses may have no body.
@@ -39,19 +51,7 @@ export async function fetchJson<T>(
   return (await response.json()) as T;
 }
 
-/** An error response from the API, carrying the server's message and, when given, the form field it is about. */
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-    public readonly field?: string,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
-
-// Sending a confirmation email can take a few seconds, so allow longer than GETs.
+// Sending a sign-up email can take a few seconds, so allow longer than GETs.
 const POST_TIMEOUT_MS = 15000;
 
 /**
@@ -84,4 +84,76 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
     throw new ApiError(response.status, data?.error ?? `API returned ${response.status}`, data?.field);
   }
   return data as T;
+}
+
+// --- Login session ----------------------------------------------------------
+
+/** The tokens from signing up or logging in (POST /api/auth/verify or /login). */
+export interface AuthSession {
+  accessToken: string;
+  refreshToken: string;
+  /** When the access token expires, in seconds since 1970. */
+  expiresAt: number;
+}
+
+// Kept in memory only: closing the app logs the student out.
+let currentSession: AuthSession | null = null;
+let sessionListener: ((session: AuthSession | null) => void) | null = null;
+let refreshing: Promise<AuthSession | null> | null = null;
+
+/** Sets (or clears, with null) the session whose token is sent with writes. */
+export function setAuthSession(session: AuthSession | null) {
+  currentSession = session;
+}
+
+/**
+ * Registers the function told when the session is renewed or has run out
+ * (null: the student must log in again). The app context uses it.
+ */
+export function onAuthSessionChange(listener: ((session: AuthSession | null) => void) | null) {
+  sessionListener = listener;
+}
+
+// Swaps the refresh token for a new session. Several writes failing at once
+// share one refresh.
+function refreshAuthSession(): Promise<AuthSession | null> {
+  const refreshToken = currentSession?.refreshToken;
+  if (!refreshToken) return Promise.resolve(null);
+  refreshing ??= postJson<{ session: AuthSession }>('/api/auth/refresh', { refreshToken })
+    .then(({ session }) => session)
+    .catch(() => null)
+    .then((session) => {
+      currentSession = session;
+      sessionListener?.(session);
+      return session;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+/**
+ * Like fetchJson, but sends the logged-in student's access token
+ * ("Authorization: Bearer ..."), which the server requires for writes. When
+ * the token has expired (401), renews it once and retries.
+ *
+ * @throws ApiError 401 when no one is logged in or the session can't be
+ *   renewed, plus everything fetchJson throws.
+ */
+export async function authFetchJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const send = (session: AuthSession | null) => {
+    if (!session) throw new ApiError(401, 'Please log in first.');
+    return fetchJson<T>(path, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${session.accessToken}` },
+    });
+  };
+
+  try {
+    return await send(currentSession);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401 || !currentSession) throw error;
+    return send(await refreshAuthSession());
+  }
 }

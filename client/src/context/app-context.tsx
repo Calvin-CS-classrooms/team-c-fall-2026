@@ -14,13 +14,16 @@ import { locations as baseLocations } from '@/data/locations';
 import { initialRatings } from '@/data/ratings';
 import { spaces as baseSpaces } from '@/data/spaces';
 import { createInitialSuggestions } from '@/data/suggestions';
+import { ApiError, onAuthSessionChange, setAuthSession } from '@/services/api-client';
+import { logIn as logInOnServer, type AuthResult } from '@/services/auth-api';
 import {
   createFavorite,
   createSpotSuggestion,
   deleteFavorite,
   deleteRating as deleteServerRating,
-  fetchUserByEmail,
+  fetchFavorites,
   submitRating,
+  updateRatingAnonymity,
   updateUser,
 } from '@/services/campus-api';
 import type {
@@ -41,8 +44,6 @@ import { withLiveMetrics } from '@/utils/live-metrics';
 
 export const ACCOUNT_DELETION_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
 
-export const MIN_PASSWORD_LENGTH = 6;
-
 const DEFAULT_SETTINGS: AppSettings = {
   geolocation: true,
   anonymousMode: false,
@@ -53,7 +54,13 @@ interface AppContextValue {
   account: User | null;
   /** The verified Calvin email of the signed-in account, or null when there is no verified account. */
   calvinEmail: string | null;
-  logIn: (email: string, password: string) => Promise<string | null>;
+  /**
+   * Logs in with the server. Resolves to null on success, or to the problem
+   * to show; `needsCode` means the email hasn't been confirmed yet.
+   */
+  logIn: (email: string, password: string) => Promise<LogInError | null>;
+  /** Starts the session from a successful sign-up code check or log-in. */
+  startSession: (result: AuthResult) => void;
   logOut: () => void;
   requestAccountDeletion: () => void;
   cancelAccountDeletion: () => void;
@@ -86,6 +93,13 @@ interface AppContextValue {
   clearSuccessNotice: () => void;
 }
 
+/** Why a log-in failed. */
+export interface LogInError {
+  message: string;
+  /** The account exists but its email hasn't been confirmed with the code. */
+  needsCode?: boolean;
+}
+
 /** A confirmation message; the id changes each time, so repeats show again. */
 export interface SuccessNotice {
   id: number;
@@ -116,8 +130,11 @@ export function nameFromEmail(email: string): string {
 
 /**
  * Provides all app-wide state (account, ratings, suggestions, favorites,
- * settings) to the component tree via context. Acts as a client-only stand-in
- * for a backend: state lives in memory and is seeded from mock data.
+ * settings) to the component tree via context.
+ *
+ * Accounts are real: log-in goes to the server (Supabase Auth), and the
+ * session's access token is sent with every write. Writes update the screen
+ * at once and are reverted if the server refuses them.
  */
 export function AppProvider({ children, serverAvailable = false }: PropsWithChildren & { serverAvailable?: boolean }) {
   const [account, setAccount] = useState<User | null>(null);
@@ -147,51 +164,61 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
   }, []);
   const clearSuccessNotice = useCallback(() => setSuccessNotice(null), []);
 
-  // Sign-in: any verified Calvin email with a long-enough password is accepted.
-  // When the server is available, the account must exist there before access is
-  // granted, and the real user's data (id, name, etc.) is used. Passwords are
-  // never stored; real authentication needs a backend.
-  const logIn = useCallback(
-    async (email: string, password: string) => {
-      if (!isCalvinEmail(email)) return 'Please enter a valid @calvin.edu email.';
-      if (password.length < MIN_PASSWORD_LENGTH) {
-        return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
-      }
-
-      const normalizedEmail = email.trim().toLowerCase();
-
+  // Starts a session: remembers the tokens for writes, shows the account, and
+  // loads the student's favorites and preferences from the server.
+  const startSession = useCallback(
+    ({ user, session }: AuthResult) => {
+      setAuthSession(session);
+      setAccount({ ...user, deletionScheduledFor: user.deletionScheduledFor ?? null });
+      setSettings((prev) => ({
+        ...prev,
+        anonymousMode: Boolean(user.isAnonymous),
+        capacityAlerts: Boolean(user.allowsNotifications),
+      }));
       if (serverAvailable) {
-        try {
-          const user = await fetchUserByEmail(normalizedEmail);
-          setAccount({ ...user, deletionScheduledFor: user.deletionScheduledFor ?? null });
-          return null;
-        } catch (error) {
-          console.warn('Failed to look up account on server:', error);
-          return 'No account found for that email. Please check your email or sign up.';
-        }
+        fetchFavorites(user.id)
+          .then(setFavorites)
+          .catch((error) => console.warn('Failed to load favorites from server:', error));
       }
-
-      // Offline fallback: build a mock user from the email.
-      const [firstName, lastName] = namePartsFromEmail(normalizedEmail);
-      setAccount({
-        id: 1,
-        firstName,
-        lastName,
-        email: normalizedEmail,
-        createdAt: new Date().toISOString(),
-        isVerified: true,
-        isAnonymous: false,
-        hasLocationAccess: false,
-        numRatings: 0,
-        allowsNotifications: true,
-        deletionScheduledFor: null,
-      });
-      return null;
     },
     [serverAvailable],
   );
 
-  const logOut = useCallback(() => setAccount(null), []);
+  // Log-in checks the password on the server (Supabase compares it with the
+  // stored hash). There is no offline log-in.
+  const logIn = useCallback(
+    async (email: string, password: string): Promise<LogInError | null> => {
+      if (!isCalvinEmail(email)) return { message: 'Please enter a valid @calvin.edu email.' };
+      if (!password) return { message: 'Please enter your password.' };
+
+      try {
+        startSession(await logInOnServer(email.trim().toLowerCase(), password));
+        return null;
+      } catch (error) {
+        if (error instanceof ApiError) {
+          return { message: error.message, needsCode: error.status === 403 && error.field === 'code' };
+        }
+        console.warn('Log-in failed:', error);
+        return { message: 'Something went wrong logging in. Please try again.' };
+      }
+    },
+    [startSession],
+  );
+
+  const logOut = useCallback(() => {
+    setAuthSession(null);
+    setAccount(null);
+  }, []);
+
+  // When the session can't be renewed, log out and say why.
+  useEffect(() => {
+    onAuthSessionChange((session) => {
+      if (session) return;
+      setAccount(null);
+      setServerError('Your session expired. Please log in again.');
+    });
+    return () => onAuthSessionChange(null);
+  }, []);
 
   const requestAccountDeletion = useCallback(() => {
     setAccount((prev) =>
@@ -212,6 +239,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
     );
     setFavorites([]);
     setSettings(DEFAULT_SETTINGS);
+    setAuthSession(null);
     setAccount(null);
   }, [account]);
 
@@ -250,21 +278,23 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       showSuccess('Rating received');
 
       if (serverAvailable) {
-        // The Supabase ratings table has no isAnonymous column yet, so the
-        // choice stays in the app for now; sending it would make the insert fail.
-        const { isAnonymous: _isAnonymous, ...serverInput } = input;
-        submitRating({
-          ...serverInput,
-          userId: account.id,
-          createdAt: newRating.createdAt,
-          numUpvotes: 0,
-        }).catch((error) => {
+        submitRating({ ...input, description: newRating.description, isAnonymous: newRating.isAnonymous })
+          .then((saved) => {
+            // Use the server's id, so later changes and deletes find the row.
+            if (!saved?.id) return;
+            setRatings((prev) =>
+              prev.map((rating) =>
+                rating.id === newRating.id ? { ...rating, id: saved.id, createdAt: saved.createdAt } : rating,
+              ),
+            );
+          })
+          .catch((error) => {
           // Revert the optimistic add and tell the user.
-          setRatings((prev) => prev.filter((rating) => rating.id !== newRating.id));
-          setSuccessNotice(null);
-          setServerError('Your rating could not be saved. Please try again.');
-          console.warn('Failed to sync rating to server:', error);
-        });
+            setRatings((prev) => prev.filter((rating) => rating.id !== newRating.id));
+            setSuccessNotice(null);
+            setServerError('Your rating could not be saved. Please try again.');
+            console.warn('Failed to sync rating to server:', error);
+          });
       }
     },
     [account, settings.anonymousMode, serverAvailable, showSuccess],
@@ -278,15 +308,27 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
   }, []);
 
   // Changes whether one of the signed-in student's ratings shows their name.
-  // Kept in the app only for now (see addRating), like the original choice.
+  // The local state updates immediately; if the server sync fails, it is
+  // changed back and the user is notified.
   const setRatingAnonymous = useCallback(
     (id: number, isAnonymous: boolean) => {
       if (!account) return;
-      setRatings((prev) =>
-        prev.map((rating) => (rating.id === id && rating.userId === account.id ? { ...rating, isAnonymous } : rating)),
-      );
+      const own = (rating: Rating) => rating.id === id && rating.userId === account.id;
+      const previous = ratings.find(own);
+      if (!previous) return;
+      setRatings((prev) => prev.map((rating) => (own(rating) ? { ...rating, isAnonymous } : rating)));
+
+      if (serverAvailable) {
+        updateRatingAnonymity(id, isAnonymous).catch((error) => {
+          setRatings((prev) =>
+            prev.map((rating) => (own(rating) ? { ...rating, isAnonymous: previous.isAnonymous } : rating)),
+          );
+          setServerError('Your change could not be saved. Please try again.');
+          console.warn('Failed to sync rating anonymity to server:', error);
+        });
+      }
     },
-    [account],
+    [account, ratings, serverAvailable],
   );
 
   // Removes the rating with the given id, but only if the current user owns it.
@@ -342,14 +384,10 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
 
       if (serverAvailable) {
         createSpotSuggestion({
-          userId: account.id,
           locationId,
           name,
           description: input.description.trim(),
           type: 'addition',
-          createdAt: suggestion.createdAt,
-          numUpvotes: suggestion.numUpvotes,
-          status: suggestion.status,
         }).catch((error) => {
           // Revert the optimistic add and tell the user.
           setSuggestions((prev) => prev.filter((entry) => entry.id !== suggestion.id));
@@ -408,11 +446,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       if (serverAvailable && account) {
         const request = wasFavorite
           ? deleteFavorite(account.id, space.id)
-          : createFavorite({
-              userId: account.id,
-              spaceId: space.id,
-              createdAt: new Date().toISOString(),
-            });
+          : createFavorite(space.id);
         request.catch((error) => {
           // Revert the optimistic change and tell the user.
           setFavorites(previousFavorites);
@@ -485,6 +519,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       account,
       calvinEmail,
       logIn,
+      startSession,
       logOut,
       requestAccountDeletion,
       cancelAccountDeletion,
@@ -515,6 +550,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       account,
       calvinEmail,
       logIn,
+      startSession,
       logOut,
       requestAccountDeletion,
       cancelAccountDeletion,

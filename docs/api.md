@@ -4,23 +4,29 @@ Base URL (local development): `http://localhost:3000/api`
 
 All endpoints return JSON. `GET` endpoints read data; the `POST`, `PATCH`, and `DELETE` endpoints listed under each resource write or modify data. CORS allows only the Expo web client at `http://localhost:8081`.
 
+**Writes need a login.** Every `POST`, `PATCH` and `DELETE` outside `/auth` needs the access token from [signing up or logging in](#accounts), sent as `Authorization: Bearer <accessToken>`. The server takes the student from the token, never from the request body, and students can only change their own ratings, favorites and account. Without a valid token the server answers `401` `{ "error": "Please log in first." }`; changing someone else's data gives `403`.
+
 ## Architecture
 
 ```text
 routes/            HTTP only: parse params, validate requests, map results to status codes
   -> services/campus-service.js   business logic: derive metrics, nest related rows
-    -> data/index.js              picks the repository from USE_MOCK_DATA
-      -> data/supabase-repository.js   queries Supabase (supabase-js)
-      -> data/mock-repository.js       serves server/data-mock/*.js
+  -> services/auth-service.js     sign-up, log-in and token checks (Supabase Auth)
+    -> data/index.js              picks the repository
+      -> data/supabase-repository.js   queries Supabase (supabase-js): what the server always uses
+      -> data/mock-repository.js       in-memory copy of server/data-mock/*.js: tests only
+middleware/require-auth.js        checks the access token on writes and sets req.user
 ```
 
-Both repositories return the same row shapes, so the API responses are identical with mock data and with Supabase. The schema is in [`supabase/schema.sql`](../supabase/schema.sql) and the diagram in [`DatabaseDesign.jpg`](DatabaseDesign.jpg).
+The running server always uses Supabase. The mock repository returns the same row shapes and is used only by the Jest tests (`USE_MOCK_DATA=true` in `jest.setup.js`; the setting is ignored outside tests). The schema is in [`supabase/schema.sql`](../supabase/schema.sql) and the diagram in [`DatabaseDesign.jpg`](DatabaseDesign.jpg).
 
 ## Errors
 
 | Status | When | Body |
 |---|---|---|
 | `400` | A request contains invalid input, such as an invalid rating ID, space ID, star rating, crowd rating, noise level, description type, or anonymous flag | `{ "error": "<validation message>" }` |
+| `401` | A write without a valid access token, a wrong password, or an expired session | `{ "error": "Please log in first." }` |
+| `403` | Changing another student's rating, favorite or account, or logging in before confirming the email | `{ "error": "You can only change your own ratings." }` |
 | `404` | A single resource (`/locations/:id`, `/spaces/:id`) does not exist, or the path is unknown | `{ "error": "Location not found" }` / `{ "error": "Space not found" }` |
 | `500` | An unexpected server or database error occurs | `{ "error": "<database error message>" }` |
 
@@ -116,18 +122,22 @@ Example rating:
   "crowdRating": 15,
   "perceivedNoise": "whisper",
   "description": "The quiet floor was completely empty this afternoon.",
-  "numUpvotes": 8
+  "numUpvotes": 8,
+  "isAnonymous": false
 }
 ```
 
-`userId` is `null` when the author has deleted their account.
+`userId` is `null` when the author has deleted their account. `isAnonymous: true` means the app hides the author's name.
 
 ## Ratings: writing
 
 | Endpoint | Body | Returns |
 |---|---|---|
-| `POST /ratings` | `{ "userId", "spaceId", "numStars", "crowdRating", "perceivedNoise", "description", "isAnonymous"? }` | `201` with the saved rating (including its new `id`) |
-| `DELETE /ratings/:id` | none | `204` |
+| `POST /ratings` | `{ "spaceId", "numStars", "crowdRating", "perceivedNoise", "description"?, "isAnonymous"? }` | `201` with the saved rating (including its new `id` and `createdAt`) |
+| `PATCH /ratings/:id` | `{ "isAnonymous": true }` | The updated rating. Your own ratings only (`403` otherwise) |
+| `DELETE /ratings/:id` | none | `204`. Your own ratings only (`403` otherwise, `404` if it doesn't exist) |
+
+All three need a login. The rating's `userId` is the logged-in student; a `userId` in the body is ignored.
 
 ### Rating validation
 
@@ -135,7 +145,6 @@ Example rating:
 
 The following rules are enforced:
 
-- `userId` must be a positive integer.
 - `spaceId` must be a positive integer.
 - `numStars` must be an integer between `1` and `5`.
 - `crowdRating` must be an integer between `0` and `100`.
@@ -185,7 +194,6 @@ Example invalid rating:
 
 ```json
 {
-  "userId": 1,
   "spaceId": 6,
   "numStars": 8,
   "crowdRating": 50,
@@ -212,16 +220,15 @@ These validation rules are covered by automated REST endpoint tests in `server/t
 
 | Endpoint | Body | Returns |
 |---|---|---|
-| `POST /favorites` | `{ "userId", "spaceId" }` | `201` with the saved favorite |
-| `DELETE /favorites/:userId/:spaceId` | none | `204` |
+| `POST /favorites` | `{ "spaceId" }` | `201` with the saved favorite, for the logged-in student |
+| `DELETE /favorites/:userId/:spaceId` | none | `204`. `:userId` must be the logged-in student (`403` otherwise) |
 
 ## Suggestions
 
-`POST /suggestions` saves a space suggestion:
+`POST /suggestions` saves a space suggestion from the logged-in student:
 
 ```json
 {
-  "userId": 1,
   "locationId": 1,
   "name": "New Study Space",
   "description": "A quiet study area",
@@ -229,16 +236,16 @@ These validation rules are covered by automated REST endpoint tests in `server/t
 }
 ```
 
-`type` is `addition` or `removal`.
+`type` is `addition` or `removal`; `name` is required and `description` is optional.
 
-A successful request returns `201` with the saved suggestion.
+A successful request returns `201` with the saved suggestion; invalid input returns `400`.
 
 ## Users
 
 | Endpoint | Body | Returns |
 |---|---|---|
-| `GET /users/by-email/:email` | none | That user (used by Log In to check the account exists), or `404` `{ "error": "User not found" }` |
-| `PATCH /users/:id` | Any subset of the user's columns, e.g. `{ "allowsNotifications": true }` | The updated user, or `404` |
+| `GET /users/me` | none | The logged-in student's account |
+| `PATCH /users/:id` | Any of `firstName`, `lastName`, `isAnonymous`, `hasLocationAccess`, `allowsNotifications`, e.g. `{ "allowsNotifications": true }` | The updated user. `:id` must be the logged-in student (`403` otherwise); other fields give `400` |
 
 `PATCH /users/:id` is how preference changes reach the database. The client maps `anonymousMode` to `isAnonymous` and `capacityAlerts` to `allowsNotifications`.
 
@@ -269,13 +276,11 @@ A successful request returns `201` with the saved suggestion.
 
 ## Accounts
 
+Accounts live in Supabase Auth, which stores each password as a bcrypt hash; the server never stores or logs passwords. Each account is linked to a row in the `users` table (`users.authId`), which ratings, favorites and suggestions point to. Setup steps for the Supabase project are in [`supabase-auth.md`](supabase-auth.md).
+
+Signing up takes two steps: `POST /auth/signup` emails a code, and `POST /auth/verify` checks it, creates the `users` row and logs the student in.
+
 ### `POST /auth/signup`
-
-Creates an account.
-
-> **Mock-only for now.** Sign-up always uses the mock data layer, even when other data comes from Supabase: no Supabase account is created and no email is sent (`emailSent: false`). The Supabase version is commented out in `server/data/supabase-repository.js` until the team decides how accounts should work; the steps to switch it back on are in that comment. With real sign-up, Supabase emails the student a link to confirm the account.
-
-Request body:
 
 ```json
 {
@@ -286,26 +291,40 @@ Request body:
 }
 ```
 
-`lastName` is optional. The email is trimmed and lower-cased; it must end in `@calvin.edu`. Passwords are 8-72 characters.
+`lastName` is optional. The email is trimmed and lower-cased; it must end in `@calvin.edu`. Passwords are 8-72 characters. Signing up again before entering the code sends a new code.
 
 | Status | When | Body |
 |---|---|---|
-| `201` | Account created | `{ "email": "jane.doe@calvin.edu", "emailSent": false, "message": "Account created for jane.doe@calvin.edu. No email was sent: sign-up is in mock mode for now." }` |
+| `201` | Code sent | `{ "email": "jane.doe@calvin.edu", "message": "We sent a code to jane.doe@calvin.edu. ..." }` |
 | `400` | Invalid input, or Supabase says the password is too weak | `{ "error": "Please use your @calvin.edu email.", "field": "email" }` |
-| `409` | The email already has an account | `{ "error": "An account with this email already exists. Try logging in instead.", "field": "email" }` |
-| `429` | Too many confirmation emails sent recently | `{ "error": "..." }` |
-| `503` | Supabase can't send to this address or sign-ups are disabled | `{ "error": "..." }` |
+| `409` | The email already has a confirmed account | `{ "error": "An account with this email already exists. Try logging in instead.", "field": "email" }` |
+| `429` | Too many emails sent recently | `{ "error": "..." }` |
+| `503` | Supabase can't send to this address, or sign-ups are disabled | `{ "error": "..." }` |
 
-With real sign-up, the response uses `"emailSent": true` and instructs the user to check their email for a confirmation link.
+### `POST /auth/verify`
 
-Supabase setup for when real sign-up is switched back on:
+Body `{ "email", "code" }`. A correct code confirms the account and returns `200`:
 
-- **Confirm email** must be enabled under Authentication -> Sign In / Providers -> Email.
-- Confirmation links go to `AUTH_REDIRECT_URL` from `server/.env` when configured; otherwise they use the project's Site URL.
-- Add the redirect URL under Authentication -> URL Configuration.
-- Supabase's built-in email service only sends to project team members and is rate limited. Custom SMTP is required to reliably email real students.
-- Mock sign-up adds the student to the mock users list, allowing login while the server uses mock data.
-- New mock users are forgotten when the server restarts.
+```json
+{
+  "user": { "id": 12, "firstName": "Jane", "email": "jane.doe@calvin.edu", "isVerified": true, "...": "..." },
+  "session": { "accessToken": "...", "refreshToken": "...", "expiresAt": 1765000000 }
+}
+```
+
+A wrong or expired code returns `400` with `"field": "code"`. If a `users` row with the same email already exists (added before sign-up was real), it is linked to the account instead of adding a second row.
+
+### `POST /auth/resend`
+
+Body `{ "email" }`. Emails a new code (`200`). `409` if the account is already confirmed; `429` when rate limited.
+
+### `POST /auth/login`
+
+Body `{ "email", "password" }`. Returns `200` with `{ user, session }` like `/auth/verify`. A wrong email or password returns `401` `{ "error": "Email or password is incorrect." }`; an account that hasn't entered its code yet returns `403` with `"field": "code"`.
+
+### `POST /auth/refresh`
+
+Body `{ "refreshToken" }`. Access tokens expire after an hour; this returns a new `{ user, session }`. `401` when the refresh token is used up or unknown, meaning the student must log in again.
 
 ## Client sync behavior
 
@@ -313,10 +332,11 @@ When the server is reachable, the client applies account-side changes to local s
 
 If a write fails, the client reverts the local change and shows the user a dismissible error banner.
 
-When the server is unreachable, changes stay local only.
+When the server is unreachable, writes fail and are rolled back; there is no offline log-in.
 
 ## Known gaps
 
 - `POST /ratings` now validates incoming rating data and returns `400 Bad Request` for malformed input such as invalid IDs, star ratings, crowd ratings, noise levels, description types, or anonymous-rating flags.
 - Invalid rating and rating-space path parameters are rejected before they reach the service or database layer.
-- Validation for some other write endpoints, including `/favorites` and `/suggestions`, is still incomplete.
+- `/favorites` and `/suggestions` validate their ids, `name` and `type`.
+- The client still bundles its own copy of the campus data as a fallback when the server can't be reached.

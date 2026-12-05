@@ -7,6 +7,7 @@ const mockSpaces = require("../data-mock/spaces");
 const mockRatings = require("../data-mock/ratings");
 const mockAmenities = require("../data-mock/amenities");
 const mockCategories = require("../data-mock/categories");
+const { logInAs } = require("./support/auth");
 
 describe("Spaces API", () => {
 
@@ -83,6 +84,12 @@ describe("Spaces API", () => {
 
 describe("Ratings API", () => {
 
+  // Writes need an access token; sign up a student once for this block.
+  let auth;
+  beforeAll(async () => {
+    ({ auth } = await logInAs(app, "ratings.tester@calvin.edu"));
+  });
+
   test("GET all ratings returns every rating", async () => {
     const response = await request(app).get("/api/ratings");
 
@@ -121,6 +128,7 @@ describe("Ratings API", () => {
   test("POST rating with stars outside 1-5 returns 400", async () => {
     const response = await request(app)
       .post("/api/ratings")
+      .set("Authorization", auth)
       .send({
         userId: 1,
         spaceId: 6,
@@ -139,6 +147,7 @@ describe("Ratings API", () => {
   test("POST rating with invalid crowd rating returns 400", async () => {
     const response = await request(app)
       .post("/api/ratings")
+      .set("Authorization", auth)
       .send({
         userId: 1,
         spaceId: 6,
@@ -157,6 +166,7 @@ describe("Ratings API", () => {
   test("POST rating with invalid noise level returns 400", async () => {
     const response = await request(app)
       .post("/api/ratings")
+      .set("Authorization", auth)
       .send({
         userId: 1,
         spaceId: 6,
@@ -172,27 +182,10 @@ describe("Ratings API", () => {
     );
   });
 
-  test("POST rating with invalid user id returns 400", async () => {
-    const response = await request(app)
-      .post("/api/ratings")
-      .send({
-        userId: 0,
-        spaceId: 6,
-        numStars: 4,
-        crowdRating: 50,
-        perceivedNoise: "social",
-        description: "Test rating",
-      });
-
-    expect(response.statusCode).toBe(400);
-    expect(response.body.error).toBe(
-      "userId must be a positive integer",
-    );
-  });
-
   test("POST rating with invalid space id returns 400", async () => {
     const response = await request(app)
       .post("/api/ratings")
+      .set("Authorization", auth)
       .send({
         userId: 1,
         spaceId: -2,
@@ -211,6 +204,7 @@ describe("Ratings API", () => {
   test("POST rating with invalid description type returns 400", async () => {
     const response = await request(app)
       .post("/api/ratings")
+      .set("Authorization", auth)
       .send({
         userId: 1,
         spaceId: 6,
@@ -229,6 +223,7 @@ describe("Ratings API", () => {
   test("POST rating with invalid anonymous flag returns 400", async () => {
     const response = await request(app)
       .post("/api/ratings")
+      .set("Authorization", auth)
       .send({
         userId: 1,
         spaceId: 6,
@@ -246,7 +241,7 @@ describe("Ratings API", () => {
   });
 
   test("DELETE rating with a non-numeric id returns 400", async () => {
-    const response = await request(app).delete("/api/ratings/abc");
+    const response = await request(app).delete("/api/ratings/abc").set("Authorization", auth);
 
     expect(response.statusCode).toBe(400);
     expect(response.body.error).toBe(
@@ -322,26 +317,12 @@ describe("Notifications API", () => {
 
 describe("Users API", () => {
 
-  test("GET user by email returns the matching user", async () => {
-    const response = await request(app)
-      .get("/api/users/by-email/emma.k@calvin.edu");
-
-    expect(response.statusCode).toBe(200);
-    expect(response.body.email).toBe("emma.k@calvin.edu");
-    expect(response.body.firstName).toBe("Emma");
-  });
-
-  test("GET user by unknown email returns 404", async () => {
-    const response = await request(app)
-      .get("/api/users/by-email/nobody@calvin.edu");
-
-    expect(response.statusCode).toBe(404);
-    expect(response.body.error).toBe("User not found");
-  });
-
-  test("PATCH user updates the given fields", async () => {
+  test("PATCH your own account updates the given fields", async () => {
+    // emma.k@calvin.edu is mock user 1, so signing up links to that row.
+    const { auth } = await logInAs(app, "emma.k@calvin.edu", "Emma");
     const response = await request(app)
       .patch("/api/users/1")
+      .set("Authorization", auth)
       .send({ allowsNotifications: true });
 
     expect(response.statusCode).toBe(200);
@@ -349,13 +330,10 @@ describe("Users API", () => {
     expect(response.body.allowsNotifications).toBe(true);
   });
 
-  test("PATCH an unknown user returns 404", async () => {
-    const response = await request(app)
-      .patch("/api/users/999")
-      .send({ allowsNotifications: true });
+  test("GET user by email is no longer available", async () => {
+    const response = await request(app).get("/api/users/by-email/emma.k@calvin.edu");
 
     expect(response.statusCode).toBe(404);
-    expect(response.body.error).toBe("User not found");
   });
 
 });

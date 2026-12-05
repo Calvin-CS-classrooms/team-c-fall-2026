@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -18,32 +17,42 @@ import { CalvinEmailInput } from '@/components/calvin-email-input';
 import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
+import { useAppData } from '@/context/app-context';
 import { ApiError } from '@/services/api-client';
-import { createAccount } from '@/services/auth-api';
+import { createAccount, resendCode, verifyAccount } from '@/services/auth-api';
 import { toCalvinEmail } from '@/utils/calvin-email';
 import { MIN_PASSWORD_LENGTH, validateSignUp, type SignUpErrors, type SignUpForm } from '@/utils/signup-validation';
 
 const EMPTY_FORM: SignUpForm = { firstName: '', lastName: '', email: '', password: '', confirmPassword: '' };
 
+/** The message of an error from the server, or a generic one. */
+function messageOf(error: unknown) {
+  return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+}
+
 /**
  * Create account screen, reached from "New here? Create an account" on Log In.
  *
- * Checks the form, then asks the server to create the account. With real
- * sign-up, Supabase emails a confirmation link and the screen says "Check your
- * email". While sign-up is mock-only, no email is sent and it says "Account
- * created" instead.
+ * Checks the form, then asks the server to create the account. Supabase
+ * emails a code to the Calvin email; the screen then asks for it, and a
+ * correct code confirms the account and logs the student in.
+ *
+ * Log In opens this screen with an `email` param to go straight to the code
+ * step, for an account whose code wasn't entered yet.
  */
 export function SignUpScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ email?: string }>();
   const [form, setForm] = useState<SignUpForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<SignUpErrors>({});
   // A problem that isn't about one field, e.g. the server being unreachable.
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  // Set once the account is created: its email, and whether a confirmation
-  // email was actually sent (not while sign-up is mock-only).
-  const [created, setCreated] = useState<{ email: string; emailSent: boolean } | null>(null);
+  // Set once the code is emailed: the address it was sent to.
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(
+    typeof params.email === 'string' && params.email ? params.email : null,
+  );
 
   const setField = (field: keyof SignUpForm) => (value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -69,9 +78,9 @@ export function SignUpScreen() {
         email,
         password: form.password,
       });
-      setCreated({ email: result.email, emailSent: result.emailSent });
+      setCodeSentTo(result.email);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+      const message = messageOf(error);
       const field = error instanceof ApiError ? (error.field as keyof SignUpForm | undefined) : undefined;
       if (field && field in EMPTY_FORM) setErrors({ [field]: message });
       else setFormError(message);
@@ -80,42 +89,8 @@ export function SignUpScreen() {
     }
   };
 
-  if (created) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View style={styles.sentCard}>
-            <View style={styles.sentIcon}>
-              <Ionicons
-                name={created.emailSent ? 'mail-unread-outline' : 'checkmark-circle-outline'}
-                size={32}
-                color={Colors.maroon}
-              />
-            </View>
-            {created.emailSent ? (
-              <>
-                <Text style={styles.title}>Check your email</Text>
-                <Text style={styles.body}>We sent a confirmation link to</Text>
-                <Text style={styles.email}>{created.email}</Text>
-                <Text style={styles.body}>
-                  Open it to activate your account, then come back and log in. It can take a few minutes, so check your
-                  spam folder too.
-                </Text>
-              </>
-            ) : (
-              <>
-                <Text style={styles.title}>Account created</Text>
-                <Text style={styles.email}>{created.email}</Text>
-                <Text style={styles.body}>
-                  No confirmation email was sent: sign-up is in test mode for now. You can log in with this email.
-                </Text>
-              </>
-            )}
-            <ActionButton label="Back to Log In" icon="log-in-outline" onPress={goToLogIn} />
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    );
+  if (codeSentTo) {
+    return <VerifyCodeStep email={codeSentTo} onChangeEmail={() => setCodeSentTo(null)} onLogIn={goToLogIn} />;
   }
 
   return (
@@ -123,7 +98,7 @@ export function SignUpScreen() {
       <KeyboardAwareScroll contentContainerStyle={styles.scrollContent}>
           <View style={styles.header}>
             <Text style={styles.title}>Create your account</Text>
-            <Text style={styles.subtitle}>Use your Calvin email. We&apos;ll send you a link to confirm it.</Text>
+            <Text style={styles.subtitle}>Use your Calvin email. We&apos;ll send you a code to confirm it.</Text>
           </View>
 
           <View style={styles.form}>
@@ -205,6 +180,112 @@ export function SignUpScreen() {
               <Text style={styles.linkText}>Already have an account? Log in</Text>
             </Pressable>
           </View>
+      </KeyboardAwareScroll>
+    </SafeAreaView>
+  );
+}
+
+// How many digits Supabase's sign-up code has (6 by default, up to 8).
+const MIN_CODE_LENGTH = 6;
+const MAX_CODE_LENGTH = 8;
+
+interface VerifyCodeStepProps {
+  email: string;
+  onChangeEmail: () => void;
+  onLogIn: () => void;
+}
+
+/**
+ * The second sign-up step: enter the code emailed to `email`. A correct code
+ * confirms the account and logs the student in (the app then shows the tabs).
+ */
+function VerifyCodeStep({ email, onChangeEmail, onLogIn }: VerifyCodeStepProps) {
+  const { startSession } = useAppData();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const handleVerify = async () => {
+    setError('');
+    setNotice('');
+    if (code.length < MIN_CODE_LENGTH) {
+      setError(`Enter the ${MIN_CODE_LENGTH}-digit code from the email.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      startSession(await verifyAccount(email, code));
+    } catch (caught) {
+      setError(messageOf(caught));
+      setBusy(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      const result = await resendCode(email);
+      setNotice(result.message);
+    } catch (caught) {
+      setError(messageOf(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <KeyboardAwareScroll contentContainerStyle={styles.scrollContent}>
+        <View style={styles.sentCard}>
+          <View style={styles.sentIcon}>
+            <Ionicons name="mail-unread-outline" size={32} color={Colors.maroon} />
+          </View>
+          <Text style={styles.title}>Check your email</Text>
+          <Text style={styles.body}>We sent a code to</Text>
+          <Text style={styles.email}>{email}</Text>
+          <Text style={styles.body}>Enter it below to finish creating your account. Check your spam folder too.</Text>
+
+          <TextInput
+            testID="signup-code"
+            value={code}
+            onChangeText={(value) => {
+              setCode(value.replace(/\D/g, '').slice(0, MAX_CODE_LENGTH));
+              setError('');
+            }}
+            placeholder="123456"
+            placeholderTextColor={Colors.textMuted}
+            accessibilityLabel="Code from the email"
+            keyboardType="number-pad"
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            maxLength={MAX_CODE_LENGTH}
+            returnKeyType="go"
+            onSubmitEditing={handleVerify}
+            style={[styles.input, styles.codeInput, error ? styles.inputError : null]}
+          />
+          {error ? <Text style={styles.formError}>{error}</Text> : null}
+          {notice ? <Text style={styles.body}>{notice}</Text> : null}
+
+          {busy ? (
+            <ActivityIndicator color={Colors.maroon} accessibilityLabel="Checking" />
+          ) : (
+            <View style={styles.codeActions}>
+              <ActionButton label="Confirm" icon="checkmark-circle-outline" onPress={handleVerify} />
+              <Pressable onPress={handleResend} accessibilityRole="button" style={styles.linkRow}>
+                <Text style={styles.linkText}>Send a new code</Text>
+              </Pressable>
+              <Pressable onPress={onChangeEmail} accessibilityRole="button" style={styles.linkRow}>
+                <Text style={styles.secondaryLinkText}>Use a different email</Text>
+              </Pressable>
+              <Pressable onPress={onLogIn} accessibilityRole="link" style={styles.linkRow}>
+                <Text style={styles.secondaryLinkText}>Back to Log In</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
       </KeyboardAwareScroll>
     </SafeAreaView>
   );
@@ -322,6 +403,24 @@ const styles = StyleSheet.create({
     fontFamily: Typography.semiBold,
     fontSize: 14,
     color: Colors.maroon,
+  },
+  secondaryLinkText: {
+    fontFamily: Typography.medium,
+    fontSize: 13,
+    color: Colors.textSecondary,
+  },
+  codeInput: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    fontFamily: Typography.bold,
+    fontSize: 24,
+    letterSpacing: 6,
+    marginTop: 6,
+  },
+  codeActions: {
+    alignSelf: 'stretch',
+    gap: 6,
+    marginTop: 4,
   },
   sentCard: {
     width: '100%',

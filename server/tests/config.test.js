@@ -64,12 +64,24 @@ describe("data source selection", () => {
     expect(require("../data").getAllLocations).toBe(require("../data/supabase-repository").getAllLocations);
   });
 
-  test("sign-up always uses the mock repository for now, even with Supabase data", () => {
+  test("sign-up uses the same repository as everything else", () => {
     process.env.USE_MOCK_DATA = "false";
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "key";
 
-    expect(require("../data").createAuthUser).toBe(require("../data/mock-repository").createAuthUser);
+    expect(require("../data").signUpAuthUser).toBe(require("../data/supabase-repository").signUpAuthUser);
+  });
+
+  test("USE_MOCK_DATA=true is ignored outside the tests, so the server uses Supabase", () => {
+    process.env.USE_MOCK_DATA = "true";
+    process.env.NODE_ENV = "production";
+    process.env.SUPABASE_URL = "https://example.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "key";
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+
+    expect(require("../data").getAllLocations).toBe(require("../data/supabase-repository").getAllLocations);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/ignored outside the tests/));
+    warn.mockRestore();
   });
 
 });

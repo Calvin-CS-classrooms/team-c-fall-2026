@@ -6,12 +6,17 @@ import { Pressable, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { AppProvider, useAppData } from '@/context/app-context';
+import { initialFavorites } from '@/data/favorites';
 import { spaces } from '@/data/spaces';
 import type { NewRatingInput } from '@/types';
 
+// Log-in needs no server: any @calvin.edu email logs in as user 1.
+jest.mock('@/services/auth-api', () => jest.requireActual('./support/fake-auth-api'));
+
 // Mock the API layer so each write can be made to fail on demand.
 jest.mock('@/services/campus-api', () => ({
-  fetchUserByEmail: jest.fn(),
+  fetchFavorites: jest.fn(),
+  updateRatingAnonymity: jest.fn(),
   submitRating: jest.fn(),
   deleteRating: jest.fn(),
   createFavorite: jest.fn(),
@@ -21,7 +26,8 @@ jest.mock('@/services/campus-api', () => ({
 }));
 
 const api = jest.requireMock('@/services/campus-api') as {
-  fetchUserByEmail: jest.Mock;
+  fetchFavorites: jest.Mock;
+  updateRatingAnonymity: jest.Mock;
   submitRating: jest.Mock;
   deleteRating: jest.Mock;
   createFavorite: jest.Mock;
@@ -52,6 +58,11 @@ function ContextProbe() {
       <Pressable testID="log-in" onPress={() => data.logIn('student@calvin.edu', 'password123')} />
       <Pressable testID="add-rating" onPress={() => data.addRating(newRating)} />
       <Pressable testID="delete-rating" onPress={() => firstRating && data.deleteRating(firstRating.id)} />
+      <Text testID="first-anonymous">{String(firstRating?.isAnonymous ?? false)}</Text>
+      <Pressable
+        testID="make-first-anonymous"
+        onPress={() => firstRating && data.setRatingAnonymous(firstRating.id, true)}
+      />
       <Pressable
         testID="toggle-favorite"
         onPress={() => data.toggleFavorite(spaces.find((item) => item.id === 4)!)}
@@ -105,19 +116,8 @@ async function flush() {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(console, 'warn').mockImplementation(() => {});
-  api.fetchUserByEmail.mockResolvedValue({
-    id: 1,
-    firstName: 'Student',
-    lastName: null,
-    email: 'student@calvin.edu',
-    createdAt: '2026-09-01T12:00:00.000Z',
-    isVerified: true,
-    isAnonymous: false,
-    hasLocationAccess: false,
-    numRatings: 0,
-    allowsNotifications: true,
-    deletionScheduledFor: null,
-  });
+  // Logging in loads the student's favorites; return the bundled ones.
+  api.fetchFavorites.mockResolvedValue(initialFavorites);
 });
 
 afterEach(() => {
@@ -223,6 +223,36 @@ describe('optimistic updates with revert', () => {
     expect(getNode(view, 'server-error').props.children).toBe(
       'Your preference could not be saved. Please try again.',
     );
+  });
+
+  it('uses the id the server gives a new rating', async () => {
+    api.submitRating.mockResolvedValue({ id: 9001, createdAt: '2026-12-04T10:00:00.000Z' });
+    api.updateRatingAnonymity.mockResolvedValue({});
+    const view = renderContext();
+    await logInAs(view);
+
+    act(() => getNode(view, 'add-rating').props.onPress());
+    await flush();
+    act(() => getNode(view, 'make-first-anonymous').props.onPress());
+
+    expect(api.updateRatingAnonymity).toHaveBeenCalledWith(9001, true);
+  });
+
+  it('changes a rating back to public when the server rejects the anonymity change', async () => {
+    api.submitRating.mockResolvedValue({ id: 9002, createdAt: '2026-12-04T10:00:00.000Z' });
+    api.updateRatingAnonymity.mockRejectedValue(new Error('API returned 500'));
+    const view = renderContext();
+    await logInAs(view);
+    act(() => getNode(view, 'add-rating').props.onPress());
+    await flush();
+
+    act(() => getNode(view, 'make-first-anonymous').props.onPress());
+    expect(getNode(view, 'first-anonymous').props.children).toBe('true');
+
+    await flush();
+
+    expect(getNode(view, 'first-anonymous').props.children).toBe('false');
+    expect(getNode(view, 'server-error').props.children).toBe('Your change could not be saved. Please try again.');
   });
 
   it('clears the error message when dismissed', async () => {
