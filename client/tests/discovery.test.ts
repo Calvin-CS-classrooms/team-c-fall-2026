@@ -38,6 +38,24 @@ describe('discovery filters', () => {
     expect(ids).toEqual([second.id, first.id]);
   });
 
+  it('sorts top rated spaces from highest to lowest rating', () => {
+    const ratingsInOrder = applyDiscoveryFilters(spaces, initialRatings, ['top-rated']).map(
+      (space) => space.overallRating,
+    );
+
+    expect(ratingsInOrder.length).toBeGreaterThan(0);
+    expect(ratingsInOrder).toEqual([...ratingsInOrder].sort((a, b) => b - a));
+  });
+
+  it('leaves out unrated spaces when top rated is on', () => {
+    const [first, second] = spaces;
+    const unrated: Space = { ...second, overallRating: 0 };
+
+    const ids = applyDiscoveryFilters([first, unrated], initialRatings, ['top-rated']).map((space) => space.id);
+
+    expect(ids).toEqual([first.id]);
+  });
+
   it('does not count ratings older than the trending window', () => {
     const old = {
       ...initialRatings[0],
