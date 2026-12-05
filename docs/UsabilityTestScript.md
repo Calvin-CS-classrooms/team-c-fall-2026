@@ -2,24 +2,11 @@
 
 ## Introduction
 
-Hello, welcome! I'm [name]. I'm a [school year] studying computer science. Thank
-you for agreeing to participate in this usability test for the Calvin Ratings
-app. This app provides a way for students to find the best place to study or
-socialize, by combining current community reports, place and event information,
-and practical context such as capacity, activity, and available resources.
+Hello, welcome! I’m [name]. I’m a [school year] studying computer science. Thank you for agreeing to participate in this usability test for the Calvin Ratings app. This app helps students find the best place to study or socialize by combining current community reports, place and event information, and practical context such as capacity, activity, and available resources.
 
-You're here to test our product, so that we can take feedback and improve it as
-best we can. We're not testing you, we're testing the app. There's no "right" or
-"wrong" answer to anything. We just want to know your experience using this app
-and take it into consideration. We'll record your comments and answers, but
-won't make them public — it'll only be used for internal analysis and improvement
-of our app.
+You’re here to test our product so that we can take feedback and improve it as best we can. We’re not testing you; we’re testing the app. There’s no “right” or “wrong” answer to anything. We just want to understand your experience with this app. We’ll record your comments and answers, but won’t make them public – they’ll only be used for internal analysis and improvement of our app.
 
-So, we're just going to ask you to do certain tasks, and please think out loud
-while you're doing them. If you have any questions, ask, and if you have any
-comments, say them. It's all valuable feedback, whether you think something is
-cool, frustrating, even stupid or confusing. If you get stuck, tell me and we'll
-move on — that's useful feedback.
+So, we’re just going to ask you to do certain tasks, and please think out loud while you’re doing them. If you have any questions, ask, and if you have any comments, say them. It’s all valuable feedback, whether you think something is cool, frustrating, even stupid or confusing. If you get stuck, tell me, and we’ll move on – that’s useful feedback.
 
 ## Background Questions
 
