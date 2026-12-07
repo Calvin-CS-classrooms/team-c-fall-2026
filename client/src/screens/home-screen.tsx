@@ -13,7 +13,6 @@ import { QuickRateSheet } from '@/components/quick-rate-sheet';
 import { RatingDetailSheet } from '@/components/rating-detail-sheet';
 import { SearchBar } from '@/components/search-bar';
 import { TutorialSheet } from '@/components/tutorial-sheet';
-import { VerifiedBadge } from '@/components/verified-badge';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
@@ -139,7 +138,6 @@ export function HomeScreen() {
         <AppHeader
           title={firstName ? `Hi, ${firstName} 👋` : 'Hi there 👋'}
           subtitle="Calvin University"
-          leftAccessory={account ? <VerifiedBadge label="@calvin.edu Verified" /> : null}
           rightAccessory={
             <Pressable
               onPress={() => setTutorialOpen(true)}
