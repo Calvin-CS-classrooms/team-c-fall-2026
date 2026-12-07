@@ -123,11 +123,12 @@ Example rating:
   "perceivedNoise": "whisper",
   "description": "The quiet floor was completely empty this afternoon.",
   "numUpvotes": 8,
-  "isAnonymous": false
+  "isAnonymous": false,
+  "authorName": "Emma K."
 }
 ```
 
-`userId` is `null` when the author has deleted their account. `isAnonymous: true` means the app hides the author's name.
+`userId` is `null` when the author has deleted their account. `isAnonymous: true` means the app hides the author's name. `authorName` is the author's first name and last initial, added by the server to `GET /ratings` and `GET /ratings/space/:spaceId`; it is `null` for anonymous ratings and deleted accounts. Emails are never included.
 
 ## Ratings: writing
 

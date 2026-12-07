@@ -73,6 +73,13 @@ async function getAllRatings() {
   return ratings;
 }
 
+async function getUserNamesByIds(ids) {
+  await delay();
+  return users
+    .filter((user) => ids.some((id) => String(id) === String(user.id)))
+    .map(({ id, firstName, lastName }) => ({ id, firstName, lastName }));
+}
+
 async function getRatingsBySpaceId(spaceId) {
   await delay();
   return ratings.filter((rating) => String(rating.spaceId) === String(spaceId));
@@ -273,6 +280,7 @@ async function createSpotSuggestion(suggestion) {
 
 module.exports = {
   getUserByEmail,
+  getUserNamesByIds,
   updateUser,
   getAllLocations,
   getLocationById,

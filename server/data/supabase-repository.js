@@ -27,6 +27,13 @@ async function updateUser(id, changes) {
   return data;
 }
 
+// Only the name columns: used to label ratings with their author.
+async function getUserNamesByIds(ids) {
+  const { data, error } = await supabase.from("users").select("id,firstName,lastName").in("id", ids);
+  if (error) throw error;
+  return data;
+}
+
 async function getAllLocations() {
   const { data, error } = await supabase.from("locations").select("*");
   if (error) throw error;
@@ -305,6 +312,7 @@ async function createSpotSuggestion(suggestion) {
 
 module.exports = {
   getUserByEmail,
+  getUserNamesByIds,
   updateUser,
   getAllLocations,
   getLocationById,

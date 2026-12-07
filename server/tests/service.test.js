@@ -22,6 +22,7 @@ jest.mock("../data", () => ({
   getAllNotifications: jest.fn(),
   getNotificationsByUserId: jest.fn(),
   getUserByEmail: jest.fn(),
+  getUserNamesByIds: jest.fn(),
   updateUser: jest.fn(),
   createRating: jest.fn(),
   deleteRating: jest.fn(),
@@ -302,8 +303,6 @@ describe("getLocationById", () => {
 describe("pass-through queries", () => {
 
   test.each([
-    ["getRatings", "getAllRatings", []],
-    ["getRatingsBySpaceId", "getRatingsBySpaceId", [6]],
     ["getFavoritesByUserId", "getFavoritesByUserId", [1]],
     ["getAmenities", "getAllAmenities", []],
     ["getCategories", "getAllCategories", []],
@@ -315,6 +314,39 @@ describe("pass-through queries", () => {
 
     await expect(service[serviceFn](...args)).resolves.toBe(rows);
     expect(repository[repoFn]).toHaveBeenCalledWith(...args);
+  });
+
+});
+
+describe("ratings with author names", () => {
+
+  test.each([
+    ["getRatings", "getAllRatings", []],
+    ["getRatingsBySpaceId", "getRatingsBySpaceId", [6]],
+  ])("%s adds first name and last initial, and hides anonymous authors", async (serviceFn, repoFn, args) => {
+    repository[repoFn].mockResolvedValue([
+      { id: 1, userId: 5, isAnonymous: false },
+      { id: 2, userId: 6, isAnonymous: true },
+      { id: 3, userId: 7, isAnonymous: false },
+      { id: 4, userId: null, isAnonymous: false },
+    ]);
+    repository.getUserNamesByIds.mockResolvedValue([
+      { id: 5, firstName: "Noah", lastName: "de Vries" },
+      { id: 7, firstName: "Ezer", lastName: null },
+    ]);
+
+    const ratings = await service[serviceFn](...args);
+
+    expect(repository[repoFn]).toHaveBeenCalledWith(...args);
+    expect(repository.getUserNamesByIds).toHaveBeenCalledWith([5, 7]);
+    expect(ratings.map((rating) => rating.authorName)).toEqual(["Noah D.", null, "Ezer", null]);
+  });
+
+  test("skips the users lookup when every rating is anonymous", async () => {
+    repository.getAllRatings.mockResolvedValue([{ id: 1, userId: 5, isAnonymous: true }]);
+
+    await expect(service.getRatings()).resolves.toEqual([{ id: 1, userId: 5, isAnonymous: true, authorName: null }]);
+    expect(repository.getUserNamesByIds).not.toHaveBeenCalled();
   });
 
 });
