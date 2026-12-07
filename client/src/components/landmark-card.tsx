@@ -18,14 +18,18 @@ interface LandmarkCardProps {
   isFavorite: boolean;
   onToggleFavorite: () => void;
   onRate: () => void;
+  /** How many reviews the space has. */
+  reviewCount?: number;
+  /** Opens the space's reviews page; without it there is no reviews button. */
+  onSeeReviews?: () => void;
 }
 
 /**
  * A card for one space on a building's detail page. Shows the space's name,
  * category, floor, description, crowd rating, noise level, and what it offers.
  * There is no image: the building's photo is shown once at the top of the page.
- * An expandable section reveals more details (overall rating, floor, and
- * current noise). A bookmark button toggles the favorite state.
+ * Its overall rating shows at the top. An expandable section reveals more
+ * details (floor and current noise). A bookmark button toggles the favorite state.
  *
  * @param space - The space to display.
  * @param name - The space's name.
@@ -35,6 +39,8 @@ interface LandmarkCardProps {
  * @param isFavorite - Whether the space is currently favorited.
  * @param onToggleFavorite - Called when the bookmark button is tapped.
  * @param onRate - Called when "Rate this space" is tapped.
+ * @param reviewCount - How many reviews the space has.
+ * @param onSeeReviews - Called when "See reviews" is tapped.
  */
 export function LandmarkCard({
   space,
@@ -45,6 +51,8 @@ export function LandmarkCard({
   isFavorite,
   onToggleFavorite,
   onRate,
+  reviewCount = 0,
+  onSeeReviews,
 }: LandmarkCardProps) {
   // Whether the expanded details section is shown.
   const [expanded, setExpanded] = useState(false);
@@ -65,6 +73,16 @@ export function LandmarkCard({
               color={isFavorite ? Colors.gold : Colors.textMuted}
             />
           </Pressable>
+        </View>
+
+        {/* Overall rating, always visible. */}
+        <View style={styles.ratingRow}>
+          <StarRating value={space.overallRating} readOnly size={16} />
+          <Text style={styles.ratingText}>
+            {reviewCount > 0
+              ? `${space.overallRating.toFixed(1)} · ${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'}`
+              : 'No reviews yet'}
+          </Text>
         </View>
 
         <Text style={styles.description}>{space.description}</Text>
@@ -96,6 +114,17 @@ export function LandmarkCard({
           <Text style={styles.rateButtonText}>Rate this space</Text>
         </Pressable>
 
+        {onSeeReviews ? (
+          <Pressable
+            style={styles.reviewsButton}
+            onPress={onSeeReviews}
+            accessibilityRole="button"
+            accessibilityLabel={`See reviews for ${name}`}>
+            <Ionicons name="chatbubbles-outline" size={16} color={Colors.maroon} />
+            <Text style={styles.reviewsButtonText}>See reviews ({reviewCount})</Text>
+          </Pressable>
+        ) : null}
+
         {/* Toggle button for the expanded details section. */}
         <Pressable
           style={styles.expandRow}
@@ -108,10 +137,6 @@ export function LandmarkCard({
 
         {expanded ? (
           <View style={styles.detailsWrap}>
-            <View style={styles.ratingRow}>
-              <StarRating value={space.overallRating} readOnly size={16} />
-              <Text style={styles.ratingText}>{space.overallRating.toFixed(1)} / 5</Text>
-            </View>
             <Text style={styles.detailDescription}>{space.description}</Text>
             <Text style={styles.detailHeading}>Floor</Text>
             <Text style={styles.detailText}>{floorName}</Text>
@@ -140,6 +165,21 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.maroon,
     borderRadius: 12,
     paddingVertical: 10,
+  },
+  reviewsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: Colors.maroon,
+    borderRadius: 12,
+    paddingVertical: 10,
+  },
+  reviewsButtonText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 14,
+    color: Colors.maroon,
   },
   rateButtonText: {
     fontFamily: Typography.semiBold,

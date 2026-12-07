@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActivityFeedRow } from '@/components/activity-feed-row';
@@ -10,19 +10,21 @@ import { Chip } from '@/components/chip';
 import { GpsBanner } from '@/components/gps-banner';
 import { LocationCard } from '@/components/location-card';
 import { QuickRateSheet } from '@/components/quick-rate-sheet';
+import { RatingDetailSheet } from '@/components/rating-detail-sheet';
 import { SearchBar } from '@/components/search-bar';
 import { TutorialSheet } from '@/components/tutorial-sheet';
-import { VerifiedBadge } from '@/components/verified-badge';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
-import { activityFeed } from '@/data/activity';
 import { getLocationById } from '@/data/locations';
 import { useCurrentBuilding } from '@/hooks/use-current-building';
 import { askSpotAgent, type SpotAgentResponse } from '@/services/spot-agent';
+import { getUserById } from '@/data/users';
+import { buildActivityFeed } from '@/utils/activity-feed';
 import { groupSpacesByBuilding } from '@/utils/buildings';
 import { applyDiscoveryFilters, DISCOVERY_FILTERS, type DiscoveryFilter } from '@/utils/discovery';
 import { floorLabel } from '@/utils/geo';
+import { ratingAuthorLabel } from '@/utils/ratings';
 
 /**
  * Home screen: the main landing view. Contains the combinable space filter
@@ -31,7 +33,27 @@ import { floorLabel } from '@/utils/geo';
  */
 export function HomeScreen() {
   const router = useRouter();
-  const { addRating, account, spaces, ratings, locations, settings } = useAppData();
+  const { addRating, account, spaces, ratings, locations, settings, refreshRatings } = useAppData();
+  // The clock the feed's "5 min ago" labels count from, moved on every minute.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
+  // The newest ratings from every student, rebuilt whenever ratings reload.
+  const feed = useMemo(() => buildActivityFeed(ratings, { spaces, locations, now }), [ratings, spaces, locations, now]);
+  // The rating opened from the feed, shown in a pop-up.
+  const [openRatingId, setOpenRatingId] = useState<number | null>(null);
+  const openRating = ratings.find((rating) => rating.id === openRatingId) ?? null;
+  const openSpace = openRating ? spaces.find((space) => space.id === openRating.spaceId) : undefined;
+  const openBuilding = openSpace ? locations.find((location) => location.id === openSpace.locationId) : undefined;
+  const openPlaceName = openSpace ? [openSpace.name, openBuilding?.name].filter(Boolean).join(' · ') : '';
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshRatings();
+    setRefreshing(false);
+  };
   // The building the student is in, from the phone's location (only while
   // Geolocation is on in Profile). GPS can't tell floors apart, so the
   // student picks the floor.
@@ -109,11 +131,13 @@ export function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.maroon} />}>
         <AppHeader
           title={firstName ? `Hi, ${firstName} 👋` : 'Hi there 👋'}
           subtitle="Calvin University"
-          leftAccessory={account ? <VerifiedBadge label="@calvin.edu Verified" /> : null}
           rightAccessory={
             <Pressable
               onPress={() => setTutorialOpen(true)}
@@ -230,12 +254,36 @@ export function HomeScreen() {
             </Text>
           </View>
           <View style={styles.feedCard}>
-            {activityFeed.map((item) => (
-              <ActivityFeedRow key={item.id} item={item} />
+            {feed.map((item) => (
+              <ActivityFeedRow
+                key={item.id}
+                item={item}
+                onPress={item.ratingId !== undefined ? () => setOpenRatingId(item.ratingId ?? null) : undefined}
+              />
             ))}
+            {feed.length === 0 ? (
+              <Text style={styles.emptyText}>No ratings yet. Tap + to rate the space you&apos;re in.</Text>
+            ) : null}
           </View>
         </View>
       </ScrollView>
+
+      <RatingDetailSheet
+        rating={openRating}
+        placeName={openPlaceName}
+        author={
+          openRating ? ratingAuthorLabel(openRating, { currentUserId: account?.id, findUser: getUserById }) : ''
+        }
+        minutesAgo={
+          openRating ? Math.max(0, Math.floor((now - new Date(openRating.createdAt).getTime()) / 60000)) : 0
+        }
+        onClose={() => setOpenRatingId(null)}
+        onSeeAllReviews={() => {
+          const spaceId = openRating?.spaceId;
+          setOpenRatingId(null);
+          if (spaceId !== undefined) router.push(`/space/${spaceId}` as never);
+        }}
+      />
 
       <QuickRateSheet
         // Remount when the floor changes so the form opens on the picked floor.

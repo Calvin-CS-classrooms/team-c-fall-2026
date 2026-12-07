@@ -22,19 +22,44 @@ So, we’re just going to ask you to do certain tasks, and please think out loud
 
 ### Reaction to homepage
 
-Go ahead and log in and take a look at the home page. What do you think this
-screen is for? What would you tap first, and why?
+Go ahead and log in with your Calvin username and take a look at the home page.
+What do you think this screen is for? What would you tap first, and why?
+
+(Optional: if they seem unsure, point out the **?** in the top right corner and
+ask what they learned from the walkthrough.)
 
 ### General tasks
 
-1. Find a quiet place to study. (US-01, US-14)
-2. Find information about Johnny's Cave. (US-02)
-3. What's the most recent rating on the explore screen? (US-03)
-4. Submit a rating for Peet's Coffee. (US-04)
-5. Delete your rating for Peet's Coffee. (US-13)
-6. Favorite a spot and find it on your profile. (US-07)
+1. Find a quiet place to study near the library. (US-01, US-14)
+2. Find information about Hekman Library: how is it rated overall, and which
+   space in it is rated best? (US-02, US-06)
+3. Look at the Live Activity Feed on the home page. What did the most recent
+   person say about their space? Now read all the reviews for that space.
+   (US-03)
+4. You're sitting in Peet's Coffee. Rate how busy and how loud it is right now,
+   without your name showing. (US-04, US-09)
+5. Find the rating you just made in your profile, then delete it. (US-13)
+6. Save a spot you like as a favorite and find it on your profile. (US-07)
 7. You don't see a spot for the lobby in the basement of North Hall. Can you
    suggest that spot to be added? (US-10)
+
+### Notes for the facilitator
+
+What a successful path looks like for each task, so we can note where testers
+go off track. Don't read these out loud.
+
+1. Types the request into the search bar on Home, or browses Explore or Map
+   and picks a space with a low noise level.
+2. Opens Hekman Library from Explore or Map, reads the building's overall
+   rating, and taps **See reviews** on a space.
+3. Taps the newest item in the Live Activity Feed, reads the pop-up, then taps
+   **See all reviews for this space**.
+4. Taps **+** → **Rate a space** (or **Rate this space** on the building page),
+   picks Peet's, sets crowd and noise, and turns on **Post anonymously**.
+5. Opens Profile → **Your Rating History** and deletes the rating.
+6. Taps the bookmark on a space, then finds it on Profile under its building.
+7. Taps **+** → **Suggest a new space**, picks North Hall, and describes the
+   basement lobby.
 
 ## Summary
 

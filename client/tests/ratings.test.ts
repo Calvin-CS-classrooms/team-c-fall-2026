@@ -69,6 +69,18 @@ describe('ratingAuthorLabel', () => {
     expect(ratingAuthorLabel(makeRating({ userId: 3 }), { currentUserId: 1, findUser })).toBe('Grace');
   });
 
+  it("uses the server's author name when it sends one", () => {
+    const fromServer = makeRating({ userId: 99, authorName: 'Ezer O.' });
+
+    expect(ratingAuthorLabel(fromServer, { currentUserId: 1, findUser })).toBe('Ezer O.');
+  });
+
+  it('never shows the server name on an anonymous rating', () => {
+    const hidden = makeRating({ userId: 99, isAnonymous: true, authorName: 'Ezer O.' });
+
+    expect(ratingAuthorLabel(hidden, { currentUserId: 1, findUser })).toBe(ANONYMOUS_AUTHOR);
+  });
+
   it('shows "Calvin student" when the author is unknown', () => {
     expect(ratingAuthorLabel(makeRating({ userId: 99 }), { currentUserId: 1, findUser })).toBe('Calvin student');
   });

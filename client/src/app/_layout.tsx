@@ -100,6 +100,8 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" />
           {/* Building detail pages also require login, like the tabs. */}
           <Stack.Screen name="location/[id]" />
+          {/* A space's reviews page, opened from a building page or the live feed. */}
+          <Stack.Screen name="space/[id]" />
         </Stack.Protected>
         {/* Only show the login and create-account screens when the user is signed out. */}
         <Stack.Protected guard={!isLoggedIn}>

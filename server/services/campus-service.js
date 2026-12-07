@@ -155,12 +155,33 @@ async function getLocationById(id) {
 
 // --- Ratings ---------------------------------------------------------------
 
+/** "Noah De Vries" -> "Noah D."; just the first name when there is no last name. */
+function authorName(user) {
+  if (!user?.firstName) return null;
+  const last = typeof user.lastName === "string" ? user.lastName.trim() : "";
+  return last ? `${user.firstName} ${last[0].toUpperCase()}.` : user.firstName;
+}
+
+/**
+ * Adds authorName ("Noah D.") to each rating, so the app can say who wrote it.
+ * Anonymous ratings, and ratings whose author deleted their account, get null.
+ */
+async function withAuthorNames(ratings) {
+  const ids = [...new Set(ratings.filter((r) => !r.isAnonymous && r.userId != null).map((r) => r.userId))];
+  const users = ids.length > 0 ? await repository.getUserNamesByIds(ids) : [];
+  const byId = new Map(users.map((user) => [String(user.id), user]));
+  return ratings.map((rating) => ({
+    ...rating,
+    authorName: rating.isAnonymous ? null : authorName(byId.get(String(rating.userId))),
+  }));
+}
+
 async function getRatings() {
-  return repository.getAllRatings();
+  return withAuthorNames(await repository.getAllRatings());
 }
 
 async function getRatingsBySpaceId(spaceId) {
-  return repository.getRatingsBySpaceId(spaceId);
+  return withAuthorNames(await repository.getRatingsBySpaceId(spaceId));
 }
 
 // --- Favorites -------------------------------------------------------------

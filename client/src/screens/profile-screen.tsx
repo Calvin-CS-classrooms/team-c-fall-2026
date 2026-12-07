@@ -1,24 +1,28 @@
 import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
 import { AppHeader } from '@/components/app-header';
 import { FavoriteSpotRow } from '@/components/favorite-spot-row';
 import { ProfileCard } from '@/components/profile-card';
+import { RatingHistoryRow } from '@/components/rating-history-row';
 import { SettingToggleRow } from '@/components/setting-toggle-row';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
-import { getLocationById } from '@/data/locations';
-import { getSpaceById } from '@/data/spaces';
 import { confirmAction } from '@/utils/confirm';
+import { groupFavoritesByBuilding } from '@/utils/favorites';
 import { formatDate } from '@/utils/format';
+import { isOwnRating } from '@/utils/ratings';
 
 /**
  * Profile screen: shows the logged-in user's account info, account deletion
  * status, preference toggles (geolocation, anonymous mode, capacity alerts),
- * pinned favorite spots, and log out / delete account buttons.
+ * pinned favorite spots grouped by building, the student's rating history,
+ * and log out / delete account buttons.
  */
 export function ProfileScreen() {
   const {
@@ -31,7 +35,34 @@ export function ProfileScreen() {
     removeFavorite,
     settings,
     toggleSetting,
+    spaces,
+    locations,
+    ratings,
+    markHelpful,
+    deleteRating,
+    setRatingAnonymous,
   } = useAppData();
+  const router = useRouter();
+  // Pinned spaces under the building they're in.
+  const favoriteBuildings = useMemo(
+    () => groupFavoritesByBuilding(favorites, spaces, locations),
+    [favorites, spaces, locations],
+  );
+  // The student's own ratings, newest first.
+  const myRatings = useMemo(
+    () =>
+      ratings
+        .filter((rating) => isOwnRating(rating, account?.id))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [ratings, account?.id],
+  );
+  // "Hekman Library 3rd Floor · Hekman Library"
+  const placeName = (spaceId: number) => {
+    const space = spaces.find((candidate) => candidate.id === spaceId);
+    if (!space) return `Space ${spaceId}`;
+    const building = locations.find((location) => location.id === space.locationId);
+    return building ? `${space.name} · ${building.name}` : space.name;
+  };
   const handleRequestDeletion = () => {
     confirmAction({
       title: 'Delete your account?',
@@ -105,22 +136,48 @@ export function ProfileScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Pinned Favorite Spots</Text>
           <View style={styles.card}>
-            {favorites.map((favorite) => {
-              const space = getSpaceById(favorite.spaceId);
-              const location = space ? getLocationById(space.locationId) : undefined;
-              return (
-                <FavoriteSpotRow
-                  key={favorite.spaceId}
-                  name={location?.name ?? `Space ${favorite.spaceId}`}
-                  onRemove={() => removeFavorite(favorite.spaceId)}
-                />
-              );
-            })}
-            {favorites.length === 0 ? (
-              <Text style={styles.emptyText}>Pin spots from Explore to see them here.</Text>
+            {favoriteBuildings.map(({ location, spaces: pinned }) => (
+              <View key={location?.id ?? 'other'} style={styles.buildingGroup}>
+                <Pressable
+                  onPress={location ? () => router.push(`/location/${location.id}` as never) : undefined}
+                  disabled={!location}
+                  accessibilityRole={location ? 'button' : undefined}
+                  style={styles.buildingHeading}>
+                  <Ionicons name="business-outline" size={16} color={Colors.maroon} />
+                  <Text style={styles.buildingName}>{location?.name ?? 'Other places'}</Text>
+                  {location ? <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} /> : null}
+                </Pressable>
+                {pinned.map((space) => (
+                  <FavoriteSpotRow key={space.id} name={space.name} onRemove={() => removeFavorite(space.id)} />
+                ))}
+              </View>
+            ))}
+            {favoriteBuildings.length === 0 ? (
+              <Text style={styles.emptyText}>Pin spots from a building page to see them here.</Text>
             ) : null}
           </View>
         </View>
+
+        {account ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Your Rating History</Text>
+            <View style={styles.historyList}>
+              {myRatings.map((rating) => (
+                <RatingHistoryRow
+                  key={rating.id}
+                  rating={rating}
+                  name={placeName(rating.spaceId)}
+                  onMarkHelpful={() => markHelpful(rating.id)}
+                  onDelete={() => deleteRating(rating.id)}
+                  onSetAnonymous={(isAnonymous) => setRatingAnonymous(rating.id, isAnonymous)}
+                />
+              ))}
+              {myRatings.length === 0 ? (
+                <Text style={styles.emptyText}>No ratings yet. Tap + to rate a space.</Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.section}>
           <ActionButton label="Log Out" variant="outline" icon="log-out-outline" onPress={logOut} />
@@ -187,5 +244,23 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
     paddingVertical: 12,
+  },
+  buildingGroup: {
+    paddingTop: 6,
+  },
+  buildingHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+  },
+  buildingName: {
+    flex: 1,
+    fontFamily: Typography.bold,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  historyList: {
+    gap: 10,
   },
 });
