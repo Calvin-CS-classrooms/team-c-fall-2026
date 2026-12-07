@@ -19,6 +19,8 @@ const IMAGE_BY_KEY: Record<string, ImageProps['source']> = {
   'cfac-practice-lounges': require('@/assets/images/cfac-practice-lounges.jpg'),
   'morren-fitness': require('@/assets/images/morren-fitness.jpg'),
   'peets-coffee': require('@/assets/images/peets-coffee.webp'),
+  'hiemenga-hall': require('@/assets/images/hiemenga-hall.webp'),
+  'science-building': require('@/assets/images/science-building.webp'),
 };
 
 // Resolves a server image value to something expo-image can render:

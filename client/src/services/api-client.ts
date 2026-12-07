@@ -1,6 +1,6 @@
 // Shared HTTP helper for talking to the Express REST API.
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
+import { API_URL } from './api-url';
 
 // Give up quickly when the server isn't running so the app can fall back to bundled data.
 const REQUEST_TIMEOUT_MS = 3000;

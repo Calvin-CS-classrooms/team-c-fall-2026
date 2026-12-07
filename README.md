@@ -54,6 +54,8 @@ The client is an [Expo](https://expo.dev) React Native app located in the [`clie
    - Press `w` to open in a **web** browser
    - Or scan the QR code with the **Expo Go** app on your phone (make sure your phone and computer are on the same network)
 
+   The app finds the server by itself: it uses the address of the computer running `npx expo start`, with port 3000, so run the server on that same computer. If the Wi-Fi gives the computer a new address, restart Expo and scan the new QR code. To use a server somewhere else, set `EXPO_PUBLIC_API_URL` in `client/.env.local` (for example `EXPO_PUBLIC_API_URL=https://api.example.com`); it takes priority.
+
 ### Useful scripts
 
 | Command | Description |
