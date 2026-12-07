@@ -16,6 +16,7 @@ jest.mock('@/services/auth-api', () => jest.requireActual('./support/fake-auth-a
 // Mock the API layer so each write can be made to fail on demand.
 jest.mock('@/services/campus-api', () => ({
   fetchFavorites: jest.fn(),
+  fetchRatings: jest.fn(() => Promise.resolve([])),
   updateRatingAnonymity: jest.fn(),
   submitRating: jest.fn(),
   deleteRating: jest.fn(),

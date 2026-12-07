@@ -75,6 +75,8 @@ export interface Rating {
    * Missing (e.g. ratings from the server) means not anonymous.
    */
   isAnonymous?: boolean;
+  /** The author as "Noah D.", sent by the server; null for anonymous ratings. */
+  authorName?: string | null;
 }
 
 export interface Amenity {
@@ -141,6 +143,8 @@ export interface SuggestionVote {
 
 export interface ActivityFeedItem {
   id: string;
+  /** The rating this row shows, so tapping it can open the rating. */
+  ratingId?: number;
   locationId: string;
   locationName: string;
   message: string;

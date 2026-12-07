@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
 import { LandmarkCard } from '@/components/landmark-card';
+import { StarRating } from '@/components/star-rating';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
@@ -13,21 +14,28 @@ import { categories } from '@/data/categories';
 import { getFloorById } from '@/data/floors';
 import { getLocationById } from '@/data/locations';
 import { getAmenityNamesBySpaceId } from '@/data/space-amenities';
-import { getSpacesByLocationId } from '@/data/spaces';
 import { goBack } from '@/utils/navigation';
+import { summarizeSpaces, summaryLabel } from '@/utils/space-reviews';
 
 /**
- * Location detail screen: shows all the spaces within a single location.
+ * Location detail screen: the building's overall rating (every rating in any
+ * of its spaces) and all of its spaces, each with its rating and reviews.
  * Reached by tapping a location on the explore screen.
  */
 export function LocationDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const locationId = Number(id);
-  const { isFavorite, toggleFavorite } = useAppData();
+  const { isFavorite, toggleFavorite, spaces, ratings } = useAppData();
 
   const location = getLocationById(locationId);
-  const locationSpaces = getSpacesByLocationId(locationId);
+  // From app state, so ratings posted since the app opened count.
+  const locationSpaces = spaces.filter((space) => space.locationId === locationId);
+  // Every rating in any of this building's spaces counts once.
+  const buildingSummary = summarizeSpaces(
+    ratings,
+    locationSpaces.map((space) => space.id),
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -54,6 +62,12 @@ export function LocationDetailScreen() {
         <AppHeader title={location?.name ?? 'Location'} subtitle="Spaces in this location" />
 
         <View style={styles.section}>
+          {location ? (
+            <View style={styles.summaryRow} testID="building-rating">
+              <StarRating value={buildingSummary.average} readOnly size={18} />
+              <Text style={styles.summaryText}>{summaryLabel(buildingSummary)}</Text>
+            </View>
+          ) : null}
           {location ? <Text style={styles.description}>{location.description}</Text> : null}
         </View>
 
@@ -75,6 +89,8 @@ export function LocationDetailScreen() {
                     isFavorite={isFavorite(space.id)}
                     onToggleFavorite={() => toggleFavorite(space)}
                     onRate={() => router.push({ pathname: '/ratings', params: { spaceId: String(space.id) } })}
+                    reviewCount={ratings.filter((rating) => rating.spaceId === space.id).length}
+                    onSeeReviews={() => router.push(`/space/${space.id}` as never)}
                   />
                 );
               })}
@@ -120,6 +136,16 @@ const styles = StyleSheet.create({
     fontFamily: Typography.semiBold,
     fontSize: 14,
     color: Colors.maroon,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  summaryText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 14,
+    color: Colors.textPrimary,
   },
   description: {
     fontFamily: Typography.medium,

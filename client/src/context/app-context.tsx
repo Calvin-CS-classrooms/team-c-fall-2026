@@ -22,6 +22,7 @@ import {
   deleteFavorite,
   deleteRating as deleteServerRating,
   fetchFavorites,
+  fetchRatings,
   submitRating,
   updateRatingAnonymity,
   updateUser,
@@ -43,6 +44,12 @@ import { hasSuggestedToday } from '@/utils/suggestions';
 import { withLiveMetrics } from '@/utils/live-metrics';
 
 export const ACCOUNT_DELETION_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** How often the app reloads ratings, so the live feed shows other students' new ones. */
+export const RATINGS_REFRESH_MS = 30 * 1000;
+
+/** How long a just-submitted rating is kept while the server may not list it yet. */
+const PENDING_RATING_MS = 60 * 1000;
 
 const DEFAULT_SETTINGS: AppSettings = {
   geolocation: true,
@@ -73,6 +80,8 @@ interface AppContextValue {
   deleteRating: (id: number) => void;
   /** Show or hide the author of one of your own ratings. */
   setRatingAnonymous: (id: number, isAnonymous: boolean) => void;
+  /** Reloads every student's ratings from the server (also done every 30 seconds). */
+  refreshRatings: () => Promise<void>;
   suggestions: SpotSuggestion[];
   suggestionVotes: SuggestionVote[];
   submitSuggestion: (input: NewSuggestionInput) => string | null;
@@ -354,6 +363,38 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
     [account, ratings, serverAvailable],
   );
 
+  // Reloads every student's ratings from the server. Your own ratings from the
+  // last minute that the server doesn't list yet (still being saved) are kept.
+  const accountId = account?.id;
+  const refreshRatings = useCallback(async () => {
+    if (!serverAvailable) return;
+    try {
+      const fresh = await fetchRatings();
+      setRatings((prev) => {
+        const freshIds = new Set(fresh.map((rating) => rating.id));
+        const cutoff = Date.now() - PENDING_RATING_MS;
+        const pending = prev.filter(
+          (rating) =>
+            !freshIds.has(rating.id) &&
+            rating.userId === accountId &&
+            new Date(rating.createdAt).getTime() > cutoff,
+        );
+        return [...pending, ...fresh].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
+      });
+    } catch (error) {
+      console.warn('Failed to refresh ratings from server:', error);
+    }
+  }, [serverAvailable, accountId]);
+
+  // Keep ratings current while the app is open.
+  useEffect(() => {
+    if (!serverAvailable) return;
+    const timer = setInterval(refreshRatings, RATINGS_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [serverAvailable, refreshRatings]);
+
   const locations = useMemo(() => baseLocations, []);
 
   const submitSuggestion = useCallback(
@@ -531,6 +572,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       markHelpful,
       deleteRating,
       setRatingAnonymous,
+      refreshRatings,
       suggestions,
       suggestionVotes,
       submitSuggestion,
@@ -562,6 +604,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       markHelpful,
       deleteRating,
       setRatingAnonymous,
+      refreshRatings,
       suggestions,
       suggestionVotes,
       submitSuggestion,

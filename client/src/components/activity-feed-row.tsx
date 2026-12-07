@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, NoiseLabels } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -18,13 +18,19 @@ const NOISE_ICON: Record<ActivityFeedItem['noise'], keyof typeof Ionicons.glyphM
  * A single row in the live activity feed on the home screen. Displays a
  * location's current activity: its name, a message describing what's
  * happening, the noise level, and when it was last updated.
- * Currently mocked from data/activity.ts.
+ * Built from real ratings by utils/activity-feed.ts.
  * 
  * @param item - The activity feed entry to render.
+ * @param onPress - Opens the rating; without it the row can't be tapped.
  */
-export function ActivityFeedRow({ item }: { item: ActivityFeedItem }) {
+export function ActivityFeedRow({ item, onPress }: { item: ActivityFeedItem; onPress?: () => void }) {
   return (
-    <View style={styles.row}>
+    <Pressable
+      style={styles.row}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={onPress ? `Open rating for ${item.locationName}` : undefined}>
       <View style={styles.iconWrap}>
         <Ionicons name={NOISE_ICON[item.noise]} size={16} color={Colors.maroon} />
       </View>
@@ -37,7 +43,8 @@ export function ActivityFeedRow({ item }: { item: ActivityFeedItem }) {
           <Text style={styles.meta}>· {formatMinutesAgo(item.minutesAgo)}</Text>
         </View>
       </View>
-    </View>
+      {onPress ? <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} /> : null}
+    </Pressable>
   );
 }
 

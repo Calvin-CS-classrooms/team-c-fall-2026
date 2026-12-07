@@ -86,6 +86,33 @@ describe('LocationDetailScreen', () => {
     expect(text).not.toContain('Wi-Fi');
   });
 
+  it("shows the building's overall rating from all of its spaces' ratings", () => {
+    const view = renderScreen();
+    const summary = view.root.findByProps({ testID: 'building-rating' });
+    const text = summary
+      .findAll((node) => typeof node.props.children === 'string')
+      .map((node) => node.props.children)
+      .join(' ');
+
+    // The bundled data has one 5-star rating in Hekman (on the 4th floor).
+    expect(text).toContain('from 1 rating');
+  });
+
+  it("shows each space's rating and opens its reviews page", () => {
+    mockPush.mockClear();
+    const view = renderScreen();
+    const reviewsButton = view.root.find(
+      (node) =>
+        node.props.accessibilityLabel === 'See reviews for Hekman Library 4th Floor' &&
+        typeof node.props.onPress === 'function',
+    );
+
+    act(() => reviewsButton.props.onPress());
+
+    expect(mockPush).toHaveBeenCalledWith('/space/4');
+    expect(screenText(view)).toContain('No reviews yet');
+  });
+
   it('opens Your Ratings with the chosen space when Rate this space is pressed', () => {
     mockPush.mockClear();
     const view = renderScreen();

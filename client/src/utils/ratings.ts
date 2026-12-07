@@ -27,6 +27,7 @@ interface AuthorLookup {
 export function ratingAuthorLabel(rating: Rating, { currentUserId, findUser }: AuthorLookup): string {
   if (rating.isAnonymous) return ANONYMOUS_AUTHOR;
   if (isOwnRating(rating, currentUserId)) return 'You';
+  if (rating.authorName) return rating.authorName;
 
   const user = findUser(rating.userId);
   if (!user) return UNKNOWN_AUTHOR;
