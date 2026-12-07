@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
 import { LandmarkCard } from '@/components/landmark-card';
+import { PressableScale } from '@/components/pressable-scale';
 import { StarRating } from '@/components/star-rating';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -41,10 +42,10 @@ export function LocationDetailScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.section}>
-          <Pressable style={styles.backRow} onPress={() => goBack(router)} accessibilityRole="button">
+          <PressableScale style={styles.backRow} onPress={() => goBack(router)} accessibilityRole="button">
             <Ionicons name="chevron-back" size={18} color={Colors.maroon} />
             <Text style={styles.backText}>Back</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         {/* The building's photo, shown once here instead of on every space card. */}

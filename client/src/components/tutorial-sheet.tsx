@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ActionButton } from '@/components/action-button';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
@@ -74,9 +75,9 @@ export function TutorialSheet({ visible, onClose }: TutorialSheetProps) {
         <View style={styles.card} accessibilityViewIsModal>
           <View style={styles.headerRow}>
             <Text style={styles.counter}>{`${index + 1} of ${TUTORIAL_STEPS.length}`}</Text>
-            <Pressable onPress={close} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close the tutorial">
+            <PressableScale onPress={close} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close the tutorial">
               <Ionicons name="close" size={22} color={Colors.textSecondary} />
-            </Pressable>
+            </PressableScale>
           </View>
 
           <View style={styles.iconCircle}>
@@ -95,13 +96,13 @@ export function TutorialSheet({ visible, onClose }: TutorialSheetProps) {
 
           <View style={styles.buttons}>
             {index > 0 ? (
-              <Pressable
+              <PressableScale
                 onPress={() => setIndex(index - 1)}
                 style={styles.backButton}
                 accessibilityRole="button"
                 accessibilityLabel="Previous tip">
                 <Text style={styles.backText}>Back</Text>
-              </Pressable>
+              </PressableScale>
             ) : null}
             <View style={styles.nextButton}>
               <ActionButton

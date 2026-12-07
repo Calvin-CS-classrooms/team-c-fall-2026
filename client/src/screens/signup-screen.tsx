@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -15,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/action-button';
 import { CalvinEmailInput } from '@/components/calvin-email-input';
 import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
@@ -160,13 +160,13 @@ export function SignUpScreen() {
               returnKeyType="go"
               onSubmitEditing={handleSubmit}
             />
-            <Pressable
+            <PressableScale
               onPress={() => setShowPassword((value) => !value)}
               accessibilityRole="button"
               style={styles.showPassword}>
               <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={16} color={Colors.textSecondary} />
               <Text style={styles.showPasswordText}>{showPassword ? 'Hide passwords' : 'Show passwords'}</Text>
-            </Pressable>
+            </PressableScale>
 
             {formError ? <Text style={styles.formError}>{formError}</Text> : null}
 
@@ -176,9 +176,9 @@ export function SignUpScreen() {
               <ActionButton label="Create Account" icon="person-add-outline" onPress={handleSubmit} />
             )}
 
-            <Pressable onPress={goToLogIn} accessibilityRole="link" style={styles.linkRow}>
+            <PressableScale onPress={goToLogIn} accessibilityRole="link" style={styles.linkRow}>
               <Text style={styles.linkText}>Already have an account? Log in</Text>
-            </Pressable>
+            </PressableScale>
           </View>
       </KeyboardAwareScroll>
     </SafeAreaView>
@@ -274,15 +274,15 @@ function VerifyCodeStep({ email, onChangeEmail, onLogIn }: VerifyCodeStepProps) 
           ) : (
             <View style={styles.codeActions}>
               <ActionButton label="Confirm" icon="checkmark-circle-outline" onPress={handleVerify} />
-              <Pressable onPress={handleResend} accessibilityRole="button" style={styles.linkRow}>
+              <PressableScale onPress={handleResend} accessibilityRole="button" style={styles.linkRow}>
                 <Text style={styles.linkText}>Send a new code</Text>
-              </Pressable>
-              <Pressable onPress={onChangeEmail} accessibilityRole="button" style={styles.linkRow}>
+              </PressableScale>
+              <PressableScale onPress={onChangeEmail} accessibilityRole="button" style={styles.linkRow}>
                 <Text style={styles.secondaryLinkText}>Use a different email</Text>
-              </Pressable>
-              <Pressable onPress={onLogIn} accessibilityRole="link" style={styles.linkRow}>
+              </PressableScale>
+              <PressableScale onPress={onLogIn} accessibilityRole="link" style={styles.linkRow}>
                 <Text style={styles.secondaryLinkText}>Back to Log In</Text>
-              </Pressable>
+              </PressableScale>
             </View>
           )}
         </View>

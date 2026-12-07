@@ -94,7 +94,13 @@ function RootNavigator() {
 
   return (
     <View style={styles.root}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }}>
+      {/* Pages like a building or a space's reviews slide in from the right. */}
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'slide_from_right',
+          contentStyle: { backgroundColor: Colors.background },
+        }}>
         {/* Only show the main tabs when the user is logged in. */}
         <Stack.Protected guard={isLoggedIn}>
           <Stack.Screen name="(tabs)" />

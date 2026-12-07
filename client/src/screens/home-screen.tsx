@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActivityFeedRow } from '@/components/activity-feed-row';
@@ -9,6 +9,7 @@ import { AppHeader } from '@/components/app-header';
 import { Chip } from '@/components/chip';
 import { GpsBanner } from '@/components/gps-banner';
 import { LocationCard } from '@/components/location-card';
+import { PressableScale } from '@/components/pressable-scale';
 import { QuickRateSheet } from '@/components/quick-rate-sheet';
 import { RatingDetailSheet } from '@/components/rating-detail-sheet';
 import { SearchBar } from '@/components/search-bar';
@@ -139,14 +140,14 @@ export function HomeScreen() {
           title={firstName ? `Hi, ${firstName} 👋` : 'Hi there 👋'}
           subtitle="Calvin University"
           rightAccessory={
-            <Pressable
+            <PressableScale
               onPress={() => setTutorialOpen(true)}
               hitSlop={8}
               style={styles.helpButton}
               accessibilityRole="button"
               accessibilityLabel="How to use Calvin Ratings">
               <Ionicons name="help" size={20} color={Colors.maroon} />
-            </Pressable>
+            </PressableScale>
           }
         />
 
@@ -169,9 +170,9 @@ export function HomeScreen() {
               <View style={styles.recommendationEyebrow}>
                 <View style={styles.eyebrowRow}>
                   <Text style={styles.recommendationLabel}>Spot Finder · mock AI</Text>
-                  <Pressable onPress={() => setAgentResponse(null)} hitSlop={8} accessibilityLabel="Dismiss recommendation">
+                  <PressableScale onPress={() => setAgentResponse(null)} hitSlop={8} accessibilityLabel="Dismiss recommendation">
                     <Ionicons name="close" size={16} color={Colors.goldSoft} />
-                  </Pressable>
+                  </PressableScale>
                 </View>
                 <Text style={styles.recommendationQuestion}>&ldquo;{agentResponse.query}&rdquo;</Text>
                 <Text style={styles.recommendationReason}>{agentResponse.message}</Text>

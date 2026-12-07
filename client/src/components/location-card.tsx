@@ -1,8 +1,9 @@
 import { Image, type ImageProps } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { CapacityMeter } from '@/components/capacity-meter';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import type { BuildingStats } from '@/utils/buildings';
@@ -35,7 +36,7 @@ export function LocationCard({ stats, name, subtitle, image, width = 220, onPres
 
   return (
     // Slight opacity dim while pressed gives tactile feedback.
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${name}, ${subtitle}` : name}
@@ -55,7 +56,7 @@ export function LocationCard({ stats, name, subtitle, image, width = 220, onPres
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         <CapacityMeter capacity={stats.crowdRating} />
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
 import { Chip } from '@/components/chip';
 import { DensityOverviewCard } from '@/components/density-overview-card';
 import { LocationCard } from '@/components/location-card';
+import { PressableScale } from '@/components/pressable-scale';
 import { confirmDeleteRating } from '@/components/rating-history-row';
 import { StarRating } from '@/components/star-rating';
 import { Colors } from '@/constants/colors';
@@ -141,14 +142,14 @@ export function ExploreScreen() {
               <Text style={styles.emptySubtitle}>Try another category.</Text>
             </View>
           )}
-          <Pressable style={styles.suggestCard} onPress={() => router.push('/suggestions')} accessibilityRole="button">
+          <PressableScale style={styles.suggestCard} onPress={() => router.push('/suggestions')} accessibilityRole="button">
             <Ionicons name="add-circle-outline" size={22} color={Colors.maroon} />
             <View style={styles.suggestCopy}>
               <Text style={styles.suggestTitle}>Don&apos;t see your spot?</Text>
               <Text style={styles.suggestSubtitle}>Suggest a space or vote on what other students found.</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-          </Pressable>
+          </PressableScale>
         </View>
 
         <View style={styles.section}>
@@ -165,13 +166,13 @@ export function ExploreScreen() {
                       <Text style={styles.ratingLocation}>{name}</Text>
                       <Text style={styles.ratingTime}>{formatMinutesAgo(minutesAgo)}</Text>
                       {isOwnRating(rating, account?.id) ? (
-                        <Pressable
+                        <PressableScale
                           onPress={() => confirmDeleteRating(rating, name, () => deleteRating(rating.id))}
                           hitSlop={8}
                           accessibilityRole="button"
                           accessibilityLabel={`Delete your rating for ${name}`}>
                           <Ionicons name="trash-outline" size={16} color={Colors.danger} />
-                        </Pressable>
+                        </PressableScale>
                       ) : null}
                     </View>
                     <Text style={styles.ratingAuthor}>

@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Colors, NoiseLabels } from '@/constants/colors';
+import { PressableScale } from '@/components/pressable-scale';
 import { StarRating } from '@/components/star-rating';
 import { ToggleSwitch } from '@/components/toggle-switch';
 import { Typography } from '@/constants/typography';
@@ -54,24 +55,24 @@ export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onSetA
       <View style={styles.headerRow}>
         <Text style={styles.location}>{name}</Text>
         {onSetAnonymous ? (
-          <Pressable
+          <PressableScale
             onPress={() => setEditing((value) => !value)}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={`Edit rating for ${name}`}
             style={styles.editButton}>
             <Ionicons name="create-outline" size={18} color={Colors.maroon} />
-          </Pressable>
+          </PressableScale>
         ) : null}
         {/* Delete button, only shown on the user's own ratings; hitSlop enlarges its tap target. */}
         {onDelete ? (
-          <Pressable
+          <PressableScale
             onPress={() => confirmDeleteRating(rating, name, onDelete)}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={`Delete rating for ${name}`}>
             <Ionicons name="trash-outline" size={18} color={Colors.danger} />
-          </Pressable>
+          </PressableScale>
         ) : null}
       </View>
 
@@ -100,13 +101,13 @@ export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onSetA
               accessibilityLabel="Post anonymously"
             />
           </View>
-          <Pressable
+          <PressableScale
             onPress={() => setEditing(false)}
             accessibilityRole="button"
             accessibilityLabel="Done editing"
             style={styles.doneButton}>
             <Text style={styles.doneText}>Done</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       ) : null}
 
@@ -121,10 +122,10 @@ export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onSetA
         <Text style={styles.meta}>· {formatMinutesAgo(Math.floor((NOW - new Date(rating.createdAt).getTime()) / 60000))}</Text>
       </View>
 
-      <Pressable style={styles.helpfulButton} onPress={onMarkHelpful}>
+      <PressableScale style={styles.helpfulButton} onPress={onMarkHelpful}>
         <Ionicons name="thumbs-up-outline" size={14} color={Colors.maroon} />
         <Text style={styles.helpfulText}>Helpful ({rating.numUpvotes})</Text>
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

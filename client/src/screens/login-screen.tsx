@@ -2,12 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
 import { CalvinEmailInput } from '@/components/calvin-email-input';
 import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
@@ -98,21 +99,21 @@ export function LoginScreen() {
                   onSubmitEditing={handleLogIn}
                   style={styles.input}
                 />
-                <Pressable
+                <PressableScale
                   onPress={() => setShowPassword((value) => !value)}
                   hitSlop={8}
                   accessibilityRole="button"
                   accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
                   <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={Colors.textMuted} />
-                </Pressable>
+                </PressableScale>
               </View>
             </View>
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
             {needsCode ? (
-              <Pressable onPress={enterCode} accessibilityRole="link" style={styles.signUpRow}>
+              <PressableScale onPress={enterCode} accessibilityRole="link" style={styles.signUpRow}>
                 <Text style={styles.signUpLink}>Enter your code</Text>
-              </Pressable>
+              </PressableScale>
             ) : null}
 
             {busy ? (
@@ -120,7 +121,7 @@ export function LoginScreen() {
             ) : (
               <ActionButton label="Log In" icon="log-in-outline" onPress={handleLogIn} />
             )}
-            <Pressable
+            <PressableScale
               onPress={() => router.push('/signup')}
               accessibilityRole="link"
               accessibilityLabel="New here? Create an account"
@@ -128,7 +129,7 @@ export function LoginScreen() {
               <Text style={styles.signUpText}>
                 New here? <Text style={styles.signUpLink}>Create an account</Text>
               </Text>
-            </Pressable>
+            </PressableScale>
             <Text style={styles.footnote}>Only @calvin.edu accounts can access Calvin Ratings.</Text>
           </View>
       </KeyboardAwareScroll>

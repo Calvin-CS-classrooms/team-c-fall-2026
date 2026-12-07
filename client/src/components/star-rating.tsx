@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 
 interface StarRatingProps {
@@ -38,14 +39,14 @@ export function StarRating({ value, onChange, size = 22, readOnly }: StarRatingP
           );
         }
         return (
-          <Pressable key={star} onPress={() => onChange?.(star)} hitSlop={6}>
+          <PressableScale key={star} onPress={() => onChange?.(star)} hitSlop={6}>
             <Ionicons
               name={filled ? 'star' : 'star-outline'}
               size={size}
               color={Colors.gold}
               style={styles.star}
             />
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>

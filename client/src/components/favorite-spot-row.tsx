@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
@@ -24,9 +25,9 @@ export function FavoriteSpotRow({ name, onRemove }: FavoriteSpotRowProps) {
       </View>
       <Text style={styles.name}>{name}</Text>
       {/* Remove button; hitSlop enlarges its tap target. */}
-      <Pressable onPress={onRemove} hitSlop={8}>
+      <PressableScale onPress={onRemove} hitSlop={8}>
         <Ionicons name="close-circle" size={20} color={Colors.textMuted} />
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

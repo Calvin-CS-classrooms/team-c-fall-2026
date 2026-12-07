@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { CapacityMeter } from '@/components/capacity-meter';
 import { Chip } from '@/components/chip';
+import { PressableScale } from '@/components/pressable-scale';
 import { StarRating } from '@/components/star-rating';
 import { Colors, NoiseLabels } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -66,13 +67,13 @@ export function LandmarkCard({
             <Text style={styles.hours}>{categoryName} · {floorName}</Text>
           </View>
           {/* Bookmark toggles favorite; filled + gold when favorited. */}
-          <Pressable onPress={onToggleFavorite} hitSlop={8}>
+          <PressableScale onPress={onToggleFavorite} hitSlop={8}>
             <Ionicons
               name={isFavorite ? 'bookmark' : 'bookmark-outline'}
               size={22}
               color={isFavorite ? Colors.gold : Colors.textMuted}
             />
-          </Pressable>
+          </PressableScale>
         </View>
 
         {/* Overall rating, always visible. */}
@@ -105,35 +106,35 @@ export function LandmarkCard({
           </View>
         ) : null}
 
-        <Pressable
+        <PressableScale
           style={styles.rateButton}
           onPress={onRate}
           accessibilityRole="button"
           accessibilityLabel={`Rate ${name}`}>
           <Ionicons name="star-outline" size={16} color={Colors.white} />
           <Text style={styles.rateButtonText}>Rate this space</Text>
-        </Pressable>
+        </PressableScale>
 
         {onSeeReviews ? (
-          <Pressable
+          <PressableScale
             style={styles.reviewsButton}
             onPress={onSeeReviews}
             accessibilityRole="button"
             accessibilityLabel={`See reviews for ${name}`}>
             <Ionicons name="chatbubbles-outline" size={16} color={Colors.maroon} />
             <Text style={styles.reviewsButtonText}>See reviews ({reviewCount})</Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
 
         {/* Toggle button for the expanded details section. */}
-        <Pressable
+        <PressableScale
           style={styles.expandRow}
           onPress={() => setExpanded((value) => !value)}
           accessibilityRole="button"
           accessibilityLabel={`${expanded ? 'Hide' : 'View'} details for ${name}`}>
           <Text style={styles.expandLabel}>{expanded ? 'Hide place details' : 'More about this place'}</Text>
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.maroon} />
-        </Pressable>
+        </PressableScale>
 
         {expanded ? (
           <View style={styles.detailsWrap}>

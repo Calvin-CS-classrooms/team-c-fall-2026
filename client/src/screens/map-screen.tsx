@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
@@ -56,7 +57,7 @@ export function MapScreen() {
 
           <View style={styles.floorRow}>
             {FLOORS.map((entry, index) => (
-              <Pressable
+              <PressableScale
                 key={entry.label}
                 onPress={() => setSelectedFloor(index)}
                 // Apply the active style only to the currently selected floor.
@@ -67,7 +68,7 @@ export function MapScreen() {
                 <Text style={[styles.floorButtonText, selectedFloor === index && styles.floorButtonTextActive]}>
                   {entry.label}
                 </Text>
-              </Pressable>
+              </PressableScale>
             ))}
           </View>
 

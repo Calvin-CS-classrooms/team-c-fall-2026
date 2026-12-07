@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
 import { AppHeader } from '@/components/app-header';
 import { Chip } from '@/components/chip';
 import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
+import { PressableScale } from '@/components/pressable-scale';
 import { TextField } from '@/components/text-field';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -61,10 +62,10 @@ export function SuggestionsScreen() {
         <AppHeader title="Suggest a Space" subtitle="Help the community find more study spots" />
 
         <View style={styles.section}>
-          <Pressable style={styles.backRow} onPress={() => goBack(router, '/explore')} accessibilityRole="button">
+          <PressableScale style={styles.backRow} onPress={() => goBack(router, '/explore')} accessibilityRole="button">
             <Ionicons name="chevron-back" size={18} color={Colors.maroon} />
             <Text style={styles.backText}>Back</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         <View style={styles.section}>
