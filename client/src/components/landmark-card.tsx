@@ -13,13 +13,14 @@ interface LandmarkCardProps {
   location: CampusLocation;
   isFavorite: boolean;
   onToggleFavorite: () => void;
+  highlighted?: boolean;
 }
 
-export function LandmarkCard({ location, isFavorite, onToggleFavorite }: LandmarkCardProps) {
+export function LandmarkCard({ location, isFavorite, onToggleFavorite, highlighted = false }: LandmarkCardProps) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, highlighted ? styles.highlightedCard : null]}>
       <Image source={location.image} style={styles.image} contentFit="cover" />
       <View style={styles.body}>
         <View style={styles.headerRow}>
@@ -75,6 +76,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     overflow: 'hidden',
+  },
+  highlightedCard: {
+    borderWidth: 2,
+    borderColor: Colors.gold,
   },
   image: {
     width: '100%',

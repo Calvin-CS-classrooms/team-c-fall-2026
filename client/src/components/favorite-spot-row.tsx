@@ -14,17 +14,28 @@ const CATEGORY_ICON: Record<FavoriteSpot['category'], keyof typeof Ionicons.glyp
 
 interface FavoriteSpotRowProps {
   favorite: FavoriteSpot;
+  onPress: () => void;
   onRemove: () => void;
 }
 
-export function FavoriteSpotRow({ favorite, onRemove }: FavoriteSpotRowProps) {
+export function FavoriteSpotRow({ favorite, onPress, onRemove }: FavoriteSpotRowProps) {
   return (
     <View style={styles.row}>
-      <View style={styles.iconWrap}>
-        <Ionicons name={CATEGORY_ICON[favorite.category]} size={16} color={Colors.maroon} />
-      </View>
-      <Text style={styles.name}>{favorite.name}</Text>
-      <Pressable onPress={onRemove} hitSlop={8}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`View ${favorite.name}`}
+        style={styles.spotButton}
+        onPress={onPress}>
+        <View style={styles.iconWrap}>
+          <Ionicons name={CATEGORY_ICON[favorite.category]} size={16} color={Colors.maroon} />
+        </View>
+        <Text style={styles.name}>{favorite.name}</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${favorite.name} from favorites`}
+        onPress={onRemove}
+        hitSlop={8}>
         <Ionicons name="close-circle" size={20} color={Colors.textMuted} />
       </Pressable>
     </View>
@@ -39,6 +50,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
+  },
+  spotButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   iconWrap: {
     width: 32,

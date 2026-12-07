@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 
 import { AppHeader } from '@/components/app-header';
 import { FavoriteSpotRow } from '@/components/favorite-spot-row';
@@ -11,6 +12,7 @@ import { useAppData } from '@/context/app-context';
 
 export function ProfileScreen() {
   const { favorites, removeFavorite, settings, toggleSetting } = useAppData();
+  const router = useRouter();
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -55,6 +57,12 @@ export function ProfileScreen() {
               <FavoriteSpotRow
                 key={favorite.locationId}
                 favorite={favorite}
+                onPress={() =>
+                  router.push({
+                    pathname: '/explore',
+                    params: { category: favorite.category, locationId: favorite.locationId },
+                  })
+                }
                 onRemove={() => removeFavorite(favorite.locationId)}
               />
             ))}

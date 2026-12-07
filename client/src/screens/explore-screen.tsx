@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { AppHeader } from '@/components/app-header';
 import { Chip } from '@/components/chip';
@@ -31,7 +32,15 @@ function overallDensity(): DensityLevel {
 
 export function ExploreScreen() {
   const { isFavorite, toggleFavorite } = useAppData();
-  const [category, setCategory] = useState<Category>('study');
+  const params = useLocalSearchParams<{ category?: string; locationId?: string }>();
+  const router = useRouter();
+  const category: Category =
+    typeof params.category === 'string' &&
+    CATEGORIES.some((entry) => entry.key === params.category)
+      ? (params.category as Category)
+      : 'study';
+  const selectedLocationId =
+    typeof params.locationId === 'string' ? params.locationId : undefined;
 
   const filteredLocations = useMemo(
     () => locations.filter((location) => location.category === category),
@@ -63,7 +72,12 @@ export function ExploreScreen() {
                 key={entry.key}
                 label={entry.label}
                 selected={category === entry.key}
-                onPress={() => setCategory(entry.key)}
+                onPress={() =>
+                  router.setParams({
+                    category: entry.key,
+                    locationId: undefined,
+                  })
+                }
               />
             ))}
           </View>
@@ -83,6 +97,7 @@ export function ExploreScreen() {
                   location={location}
                   isFavorite={isFavorite(location.id)}
                   onToggleFavorite={() => toggleFavorite(location)}
+                  highlighted={location.id === selectedLocationId}
                 />
               ))}
             </View>
