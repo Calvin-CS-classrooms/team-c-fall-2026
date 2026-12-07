@@ -12,6 +12,7 @@ function ContextProbe() {
 
   return (
     <>
+      <Text testID="display-name">{data.displayName}</Text>
       <Text testID="rating-count">{data.ratings.length}</Text>
       <Text testID="first-rating-id">{firstRating?.id}</Text>
       <Text testID="first-helpful-count">{firstRating?.helpfulCount}</Text>
@@ -31,6 +32,7 @@ function ContextProbe() {
         onPress={() => data.toggleFavorite(locations.find((item) => item.id === 'morren-fitness')!)}
       />
       <Pressable testID="toggle-geolocation" onPress={() => data.toggleSetting('geolocation')} />
+      <Pressable testID="set-display-name" onPress={() => data.setDisplayName('Sam Rivera')} />
     </>
   );
 }
@@ -95,5 +97,13 @@ describe('AppProvider', () => {
     expect(getNode(view, 'geolocation').props.children).toBe(
       initialGeolocation === 'true' ? 'false' : 'true',
     );
+  });
+
+  it('updates the display name', () => {
+    const view = renderContext();
+
+    expect(getNode(view, 'display-name').props.children).toBe('John Cho');
+    act(() => getNode(view, 'set-display-name').props.onPress());
+    expect(getNode(view, 'display-name').props.children).toBe('Sam Rivera');
   });
 });

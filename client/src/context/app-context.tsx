@@ -13,6 +13,8 @@ interface AppContextValue {
   toggleFavorite: (location: CampusLocation) => void;
   removeFavorite: (locationId: string) => void;
   isFavorite: (locationId: string) => boolean;
+  displayName: string;
+  setDisplayName: (name: string) => void;
   settings: AppSettings;
   toggleSetting: (key: keyof AppSettings) => void;
 }
@@ -24,6 +26,7 @@ let ratingIdCounter = 0;
 export function AppProvider({ children }: PropsWithChildren) {
   const [ratings, setRatings] = useState<UserRating[]>(initialRatings);
   const [favorites, setFavorites] = useState<FavoriteSpot[]>(initialFavorites);
+  const [displayName, setDisplayName] = useState('John Cho');
   const [settings, setSettings] = useState<AppSettings>({
     geolocation: true,
     anonymousMode: false,
@@ -84,6 +87,8 @@ export function AppProvider({ children }: PropsWithChildren) {
       toggleFavorite,
       removeFavorite,
       isFavorite,
+      displayName,
+      setDisplayName,
       settings,
       toggleSetting,
     }),
@@ -96,6 +101,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       toggleFavorite,
       removeFavorite,
       isFavorite,
+      displayName,
       settings,
       toggleSetting,
     ],

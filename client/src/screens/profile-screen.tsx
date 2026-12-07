@@ -10,7 +10,7 @@ import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
 
 export function ProfileScreen() {
-  const { favorites, removeFavorite, settings, toggleSetting } = useAppData();
+  const { displayName, favorites, removeFavorite, setDisplayName, settings, toggleSetting } = useAppData();
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -18,7 +18,7 @@ export function ProfileScreen() {
         <AppHeader title="Profile" subtitle="Manage your account & preferences" />
 
         <View style={styles.section}>
-          <ProfileCard name="John Cho" email="yc62@calvin.edu" />
+          <ProfileCard name={displayName} email="yc62@calvin.edu" onSaveName={setDisplayName} />
         </View>
 
         <View style={styles.section}>
