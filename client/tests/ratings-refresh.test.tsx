@@ -47,6 +47,13 @@ function Probe() {
   );
 }
 
+// Unmount after each test: with the server "up", the app refreshes ratings on
+// a timer, and a provider left mounted keeps Jest from exiting.
+const mounted: ReactTestRenderer[] = [];
+afterEach(() => {
+  act(() => mounted.splice(0).forEach((renderer) => renderer.unmount()));
+});
+
 function render(serverAvailable: boolean) {
   let renderer!: ReactTestRenderer;
   act(() => {
@@ -56,6 +63,7 @@ function render(serverAvailable: boolean) {
       </AppProvider>,
     );
   });
+  mounted.push(renderer);
   return renderer;
 }
 
