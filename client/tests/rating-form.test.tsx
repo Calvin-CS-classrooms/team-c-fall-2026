@@ -141,4 +141,50 @@ describe('RatingForm anonymity', () => {
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ isAnonymous: false }));
   });
+  it('sends a trimmed title, and no visit time when the student rates now', () => {
+    const { renderer, onSubmit } = renderForm();
+
+    act(() => renderer.root.findByProps({ accessibilityLabel: 'Rating title' }).props.onChangeText('  Quiet after lunch '));
+    press(renderer, 'Submit rating');
+
+    const [input] = onSubmit.mock.calls[0];
+    expect(input.title).toBe('Quiet after lunch');
+    expect(input.visitedAt).toBeUndefined();
+  });
+
+  it('sends the hour and minute picked for earlier today', () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 7, 15, 20) });
+    try {
+      const { renderer, onSubmit } = renderForm();
+
+      press(renderer, 'Earlier today');
+      press(renderer, '9');
+      press(renderer, ':30');
+      press(renderer, 'AM');
+      press(renderer, 'Submit rating');
+
+      const [input] = onSubmit.mock.calls[0];
+      expect(new Date(input.visitedAt!)).toEqual(new Date(2026, 11, 7, 9, 30));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("won't submit a time later than now", () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 7, 15, 20) });
+    try {
+      const { renderer, onSubmit } = renderForm();
+
+      press(renderer, 'Earlier today');
+      press(renderer, '5');
+      press(renderer, 'PM');
+      press(renderer, 'Submit rating');
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      const text = renderer.root.findAll((node) => typeof node.props.children === 'string').map((node) => node.props.children);
+      expect(text.some((line: string) => line.includes("hasn't happened yet today"))).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

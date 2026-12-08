@@ -77,6 +77,10 @@ export interface Rating {
   isAnonymous?: boolean;
   /** The author as "Noah D.", sent by the server; null for anonymous ratings. */
   authorName?: string | null;
+  /** Optional headline, shown in the live activity feed. */
+  title?: string | null;
+  /** The time the rating describes (earlier today, or now). Missing means the same as createdAt. */
+  visitedAt?: string | null;
 }
 
 export interface Amenity {
@@ -147,6 +151,8 @@ export interface ActivityFeedItem {
   ratingId?: number;
   locationId: string;
   locationName: string;
+  /** The rating's own headline, when the student wrote one. */
+  title?: string;
   message: string;
   noise: NoiseLevel;
   waitMinutes?: number;
@@ -192,6 +198,10 @@ export interface NewRatingInput {
   description?: string;
   /** Post with the author hidden. Defaults to the Anonymous Mode setting when omitted. */
   isAnonymous?: boolean;
+  /** Optional headline for the live feed. */
+  title?: string;
+  /** ISO time the rating describes, when it's earlier than now. Left out for "now". */
+  visitedAt?: string;
 }
 
 export interface AppSettings {

@@ -18,15 +18,24 @@ function computeOverallRating(ratings) {
   return Math.round((total / ratings.length) * 10) / 10;
 }
 
+// The time a rating describes: the visit time the student picked, or when it
+// was posted for ratings without one.
+function ratingTime(rating) {
+  return new Date(rating.visitedAt ?? rating.createdAt);
+}
+
+// The rating describing the latest time. A rating posted now about earlier
+// today doesn't replace a rating about a later time.
+function latestRating(ratings) {
+  return ratings.reduce((a, b) => (ratingTime(a) > ratingTime(b) ? a : b));
+}
+
 // Crowd level is intentionally based on the most recent rating rather than
 // an average because it is meant to represent the current condition of the
 // space. A value of 0 is used when no ratings are available.
 function computeCrowdRating(ratings) {
   if (!ratings || ratings.length === 0) return 0;
-  const latest = ratings.reduce((a, b) =>
-    new Date(a.createdAt) > new Date(b.createdAt) ? a : b,
-  );
-  return latest.crowdRating;
+  return latestRating(ratings).crowdRating;
 }
 
 // Noise level also comes from the most recent rating because noise is treated
@@ -35,10 +44,7 @@ function computeCrowdRating(ratings) {
 // noise-level value.
 function computeCurrentNoiseLevel(ratings) {
   if (!ratings || ratings.length === 0) return null;
-  const latest = ratings.reduce((a, b) =>
-    new Date(a.createdAt) > new Date(b.createdAt) ? a : b,
-  );
-  return latest.perceivedNoise;
+  return latestRating(ratings).perceivedNoise;
 }
 
 // --- Users -----------------------------------------------------------------

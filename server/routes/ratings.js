@@ -46,10 +46,23 @@ router.get("/space/:spaceId", async (req, res) => {
 });
 
 // Create a rating for the logged-in student. The author is taken from the
-// access token, not the body; the database fills in the id.
+// access token, not the body; the database fills in the id. An optional title
+// headlines it in the live feed, and an optional visitedAt says it describes an
+// earlier time today; without one, the rating is for now.
 router.post("/", requireAuth, async (req, res) => {
-  const { spaceId, numStars, crowdRating, perceivedNoise, description, isAnonymous } = req.body ?? {};
-  const rating = { userId: req.user.id, spaceId, numStars, crowdRating, perceivedNoise, description, isAnonymous };
+  const { spaceId, numStars, crowdRating, perceivedNoise, description, isAnonymous, title, visitedAt } =
+    req.body ?? {};
+  const rating = {
+    userId: req.user.id,
+    spaceId,
+    numStars,
+    crowdRating,
+    perceivedNoise,
+    description,
+    isAnonymous,
+    title,
+    visitedAt,
+  };
 
   const validationError = validateRating(rating);
   if (validationError) {
@@ -59,12 +72,15 @@ router.post("/", requireAuth, async (req, res) => {
   }
 
   try {
+    const createdAt = new Date().toISOString();
     const created = await createRating({
       ...rating,
       description: description ?? "",
       isAnonymous: isAnonymous ?? false,
+      title: title?.trim() || null,
+      visitedAt: visitedAt ? new Date(visitedAt).toISOString() : createdAt,
       numUpvotes: 0,
-      createdAt: new Date().toISOString(),
+      createdAt,
     });
     res.status(201).json(created);
   } catch (err) {

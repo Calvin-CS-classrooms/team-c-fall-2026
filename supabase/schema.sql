@@ -133,7 +133,11 @@ create table ratings (
   description       varchar,
   "numUpvotes"      integer not null default 0 check ("numUpvotes" >= 0),
   -- Hide the author's name on this rating.
-  "isAnonymous"     boolean not null default false
+  "isAnonymous"     boolean not null default false,
+  -- Optional headline shown in the live activity feed.
+  title             varchar(60),
+  -- The time the rating describes; null means the same as "createdAt".
+  "visitedAt"       timestamptz
 );
 
 -- Many-to-many: a user's saved spaces. The composite key prevents duplicates.

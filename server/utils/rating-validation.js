@@ -1,5 +1,13 @@
 const VALID_NOISE_LEVELS = ["whisper", "lowBuzz", "social", "loud"];
 
+// A rating's optional headline, shown in the live activity feed.
+const MAX_TITLE_LENGTH = 60;
+// A rating can describe an earlier time today; allow up to a day back so time
+// zones never reject an early-morning visit.
+const MAX_VISIT_AGE_MS = 24 * 60 * 60 * 1000;
+// Phones' clocks drift a little; a visit time this far ahead still counts as now.
+const CLOCK_SKEW_MS = 2 * 60 * 1000;
+
 function parsePositiveInteger(value) {
   const parsed = Number(value);
 
@@ -10,7 +18,7 @@ function parsePositiveInteger(value) {
   return parsed;
 }
 
-function validateRating(rating) {
+function validateRating(rating, now = Date.now()) {
   const {
     userId,
     spaceId,
@@ -19,6 +27,8 @@ function validateRating(rating) {
     perceivedNoise,
     description,
     isAnonymous,
+    title,
+    visitedAt,
   } = rating;
 
   if (!Number.isInteger(userId) || userId <= 0) {
@@ -53,10 +63,25 @@ function validateRating(rating) {
     return "isAnonymous must be a boolean";
   }
 
+  if (title !== undefined && title !== null) {
+    if (typeof title !== "string") return "title must be a string";
+    if (title.trim().length > MAX_TITLE_LENGTH) {
+      return `title must be at most ${MAX_TITLE_LENGTH} characters`;
+    }
+  }
+
+  if (visitedAt !== undefined && visitedAt !== null) {
+    const time = typeof visitedAt === "string" ? Date.parse(visitedAt) : NaN;
+    if (Number.isNaN(time)) return "visitedAt must be an ISO date-time string";
+    if (time > now + CLOCK_SKEW_MS) return "visitedAt can't be in the future";
+    if (time < now - MAX_VISIT_AGE_MS) return "visitedAt must be within the last 24 hours";
+  }
+
   return null;
 }
 
 module.exports = {
+  MAX_TITLE_LENGTH,
   VALID_NOISE_LEVELS,
   parsePositiveInteger,
   validateRating,

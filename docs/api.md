@@ -124,9 +124,13 @@ Example rating:
   "description": "The quiet floor was completely empty this afternoon.",
   "numUpvotes": 8,
   "isAnonymous": false,
+  "title": "Empty quiet floor",
+  "visitedAt": "2026-11-12T20:28:43.651Z",
   "authorName": "Emma K."
 }
 ```
+
+`title` is an optional headline (up to 60 characters) shown in the live feed; `null` when the student left it blank. `visitedAt` is the time the rating describes: the same as `createdAt` for a rating about now, or earlier the same day. Older ratings may have `visitedAt: null`, which means the same as `createdAt`. A space's live crowd and noise come from the rating with the latest `visitedAt`.
 
 `userId` is `null` when the author has deleted their account. `isAnonymous: true` means the app hides the author's name. `authorName` is the author's first name and last initial, added by the server to `GET /ratings` and `GET /ratings/space/:spaceId`; it is `null` for anonymous ratings and deleted accounts. Emails are never included.
 
@@ -134,7 +138,7 @@ Example rating:
 
 | Endpoint | Body | Returns |
 |---|---|---|
-| `POST /ratings` | `{ "spaceId", "numStars", "crowdRating", "perceivedNoise", "description"?, "isAnonymous"? }` | `201` with the saved rating (including its new `id` and `createdAt`) |
+| `POST /ratings` | `{ "spaceId", "numStars", "crowdRating", "perceivedNoise", "description"?, "isAnonymous"?, "title"?, "visitedAt"? }` | `201` with the saved rating (including its new `id` and `createdAt`) |
 | `PATCH /ratings/:id` | `{ "isAnonymous": true }` | The updated rating. Your own ratings only (`403` otherwise) |
 | `DELETE /ratings/:id` | none | `204`. Your own ratings only (`403` otherwise, `404` if it doesn't exist) |
 
@@ -156,6 +160,8 @@ The following rules are enforced:
   - `loud`
 - `description`, when provided, must be a string.
 - `isAnonymous`, when provided, must be a boolean.
+- `title`, when provided, must be a string of at most 60 characters. It is trimmed, and a blank title is saved as `null`.
+- `visitedAt`, when provided, must be an ISO date-time no more than 2 minutes in the future and no more than 24 hours ago. When it is left out, it is set to `createdAt`.
 
 Invalid path parameters are also rejected before reaching the service or database layer.
 

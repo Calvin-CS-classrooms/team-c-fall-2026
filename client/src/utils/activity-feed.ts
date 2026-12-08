@@ -1,6 +1,7 @@
 // Builds the Home screen's live activity feed from real ratings.
 
 import type { ActivityFeedItem, Location, Rating, Space } from '@/types';
+import { visitLabel } from '@/utils/rating-time';
 
 /** How many feed rows Home shows. */
 export const FEED_LIMIT = 10;
@@ -16,9 +17,13 @@ interface FeedLookup {
   limit?: number;
 }
 
-/** "4/5 stars · 40% full", plus the student's note when there is one. */
+/**
+ * "4/5 stars · 40% full", plus the student's note when there is one. Starts
+ * with "For 9:30 AM" when the rating describes an earlier time than it was posted.
+ */
 export function feedMessage(rating: Rating): string {
-  const summary = `${rating.numStars}/5 stars · ${rating.crowdRating}% full`;
+  const visit = visitLabel(rating);
+  const summary = `${visit ? `${visit} · ` : ''}${rating.numStars}/5 stars · ${rating.crowdRating}% full`;
   const note = rating.description?.trim();
   return note ? `${summary} · “${note}”` : summary;
 }
@@ -43,6 +48,7 @@ export function buildActivityFeed(ratings: Rating[], { spaces, locations, now, l
         ratingId: rating.id,
         locationId: String(space.locationId),
         locationName: building ? `${space.name} · ${building.name}` : space.name,
+        ...(rating.title?.trim() ? { title: rating.title.trim() } : {}),
         message: feedMessage(rating),
         noise: rating.perceivedNoise,
         minutesAgo: Math.max(0, Math.floor((now - new Date(rating.createdAt).getTime()) / 60000)),

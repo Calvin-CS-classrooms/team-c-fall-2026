@@ -45,6 +45,39 @@ describe("validateRating", () => {
     expect(validateRating(validRating)).toBeNull();
   });
 
+  describe("title and visitedAt", () => {
+    const now = Date.parse("2026-12-07T15:00:00Z");
+
+    test("accepts a short title and a visit time earlier today", () => {
+      expect(
+        validateRating({ ...validRating, title: "Quiet after lunch", visitedAt: "2026-12-07T09:30:00Z" }, now),
+      ).toBeNull();
+    });
+
+    test("rejects a title that is not a string or is too long", () => {
+      expect(validateRating({ ...validRating, title: 5 }, now)).toBe("title must be a string");
+      expect(validateRating({ ...validRating, title: "x".repeat(61) }, now)).toBe(
+        "title must be at most 60 characters",
+      );
+    });
+
+    test("rejects a visit time that is not a date, in the future, or over a day old", () => {
+      expect(validateRating({ ...validRating, visitedAt: "noon" }, now)).toBe(
+        "visitedAt must be an ISO date-time string",
+      );
+      expect(validateRating({ ...validRating, visitedAt: "2026-12-07T16:00:00Z" }, now)).toBe(
+        "visitedAt can't be in the future",
+      );
+      expect(validateRating({ ...validRating, visitedAt: "2026-12-06T14:00:00Z" }, now)).toBe(
+        "visitedAt must be within the last 24 hours",
+      );
+    });
+
+    test("allows a minute of clock drift", () => {
+      expect(validateRating({ ...validRating, visitedAt: "2026-12-07T15:01:00Z" }, now)).toBeNull();
+    });
+  });
+
   test("rejects an invalid userId", () => {
     expect(
       validateRating({

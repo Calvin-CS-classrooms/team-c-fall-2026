@@ -270,11 +270,15 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       }
 
       ratingIdCounter.current += 1;
+      const createdAt = new Date().toISOString();
       const newRating: Rating = {
         id: ratingIdCounter.current,
         userId: account.id,
         spaceId: input.spaceId,
-        createdAt: new Date().toISOString(),
+        createdAt,
+        // A rating without a picked time is about now.
+        visitedAt: input.visitedAt ?? createdAt,
+        title: input.title?.trim() || null,
         numStars: input.numStars,
         crowdRating: input.crowdRating,
         perceivedNoise: input.perceivedNoise,
@@ -287,13 +291,20 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       showSuccess('Rating received');
 
       if (serverAvailable) {
-        submitRating({ ...input, description: newRating.description, isAnonymous: newRating.isAnonymous })
+        submitRating({
+          ...input,
+          description: newRating.description,
+          isAnonymous: newRating.isAnonymous,
+          title: newRating.title ?? undefined,
+        })
           .then((saved) => {
             // Use the server's id, so later changes and deletes find the row.
             if (!saved?.id) return;
             setRatings((prev) =>
               prev.map((rating) =>
-                rating.id === newRating.id ? { ...rating, id: saved.id, createdAt: saved.createdAt } : rating,
+                rating.id === newRating.id
+                  ? { ...rating, id: saved.id, createdAt: saved.createdAt, visitedAt: saved.visitedAt ?? rating.visitedAt }
+                  : rating,
               ),
             );
           })

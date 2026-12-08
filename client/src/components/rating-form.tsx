@@ -12,8 +12,18 @@ import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
 import { getLocationById } from '@/data/locations';
 import type { NewRatingInput, NoiseLevel } from '@/types';
+import {
+  clockTimeFrom,
+  dateFromClockTime,
+  formatClockTime,
+  MAX_TITLE_LENGTH,
+  MINUTE_STEP,
+  type ClockTime,
+} from '@/utils/rating-time';
 
 const NOISE_LEVELS: NoiseLevel[] = ['whisper', 'lowBuzz', 'social', 'loud'];
+const HOURS = Array.from({ length: 12 }, (_, index) => index + 1);
+const MINUTES = Array.from({ length: 60 / MINUTE_STEP }, (_, index) => index * MINUTE_STEP);
 
 interface RatingFormProps {
   initialSpaceId?: number;
@@ -27,8 +37,9 @@ interface RatingFormProps {
  * The rating form, shown on the ratings screen (only after the user has
  * been verified). Lets the user pick a building and then a floor or area
  * inside it, a 5-star overall rating,
- * a crowd rating slider, noise level chips, an optional tip textbox, and
- * a submit button.
+ * a crowd rating slider, noise level chips, when they were there (now, or an
+ * hour and minute earlier today), an optional title and tip, and a submit
+ * button.
  *
  * @param initialSpaceId - Space preselected when the form opens.
  * @param onSubmit - Called with the completed rating when submitted.
@@ -51,6 +62,10 @@ export function RatingForm({
   const [noise, setNoise] = useState<NoiseLevel>('lowBuzz');
   const [stars, setStars] = useState(4);
   const [comment, setComment] = useState('');
+  const [title, setTitle] = useState('');
+  // Null means "now"; otherwise the hour and minute picked for earlier today.
+  const [visitTime, setVisitTime] = useState<ClockTime | null>(null);
+  const [timeError, setTimeError] = useState<string | null>(null);
 
   // Resolve the selected space object; falls back to the first space if the
   // stored id no longer matches (e.g. data changed).
@@ -78,7 +93,18 @@ export function RatingForm({
 
   // Builds the rating payload and submits it, then resets the form fields
   // (comment) so it's ready for the next entry.
+  const chooseVisitTime = (change: Partial<ClockTime>) => {
+    setTimeError(null);
+    setVisitTime((current) => ({ ...(current ?? clockTimeFrom(new Date())), ...change }));
+  };
+
   const handleSubmit = () => {
+    const now = new Date();
+    const visitedAt = visitTime ? dateFromClockTime(visitTime, now) : null;
+    if (visitedAt && visitedAt.getTime() > now.getTime()) {
+      setTimeError(`${formatClockTime(visitedAt)} hasn't happened yet today. Pick an earlier time, or Now.`);
+      return;
+    }
     onSubmit({
       spaceId: selectedSpace.id,
       numStars: stars,
@@ -86,8 +112,12 @@ export function RatingForm({
       perceivedNoise: noise,
       description: comment.trim() || undefined,
       isAnonymous: anonymous,
+      title: title.trim() || undefined,
+      visitedAt: visitedAt?.toISOString(),
     });
     setComment('');
+    setTitle('');
+    setVisitTime(null);
   };
 
   return (
@@ -143,6 +173,59 @@ export function RatingForm({
         ))}
       </View>
 
+      <Text style={styles.label}>When were you here?</Text>
+      <View style={styles.chipRow}>
+        <Chip
+          label="Now"
+          icon="flash-outline"
+          selected={visitTime === null}
+          onPress={() => {
+            setVisitTime(null);
+            setTimeError(null);
+          }}
+        />
+        <Chip
+          label="Earlier today"
+          icon="time-outline"
+          selected={visitTime !== null}
+          onPress={() => chooseVisitTime({})}
+        />
+      </View>
+      {visitTime ? (
+        <View style={styles.timePicker}>
+          <Text style={styles.timeHeading}>Hour</Text>
+          <View style={styles.chipRow}>
+            {HOURS.map((hour) => (
+              <Chip
+                key={hour}
+                label={String(hour)}
+                selected={visitTime.hour === hour}
+                onPress={() => chooseVisitTime({ hour })}
+              />
+            ))}
+          </View>
+          <Text style={styles.timeHeading}>Minute</Text>
+          <View style={styles.chipRow}>
+            {MINUTES.map((minute) => (
+              <Chip
+                key={minute}
+                label={`:${String(minute).padStart(2, '0')}`}
+                selected={visitTime.minute === minute}
+                onPress={() => chooseVisitTime({ minute })}
+              />
+            ))}
+          </View>
+          <View style={styles.chipRow}>
+            <Chip label="AM" selected={!visitTime.pm} onPress={() => chooseVisitTime({ pm: false })} />
+            <Chip label="PM" selected={visitTime.pm} onPress={() => chooseVisitTime({ pm: true })} />
+          </View>
+          <Text style={styles.timeSummary}>
+            Rating for {formatClockTime(dateFromClockTime(visitTime, new Date()))} today
+          </Text>
+        </View>
+      ) : null}
+      {timeError ? <Text style={styles.timeError}>{timeError}</Text> : null}
+
       <View style={styles.anonymousRow}>
         <View style={styles.anonymousText}>
           <Text style={styles.anonymousTitle}>Post anonymously</Text>
@@ -152,6 +235,17 @@ export function RatingForm({
         </View>
         <ToggleSwitch value={anonymous} onValueChange={setAnonymous} accessibilityLabel="Post anonymously" />
       </View>
+
+      <Text style={styles.label}>Title (optional)</Text>
+      <TextInput
+        value={title}
+        onChangeText={setTitle}
+        placeholder="e.g. Quiet after lunch"
+        placeholderTextColor={Colors.textMuted}
+        style={[styles.textInput, styles.titleInput]}
+        maxLength={MAX_TITLE_LENGTH}
+        accessibilityLabel="Rating title"
+      />
 
       <Text style={styles.label}>Add a tip (optional)</Text>
       <TextInput
@@ -326,6 +420,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  timePicker: {
+    marginTop: 10,
+    padding: 12,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
+  },
+  timeHeading: {
+    fontFamily: Typography.semiBold,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  timeSummary: {
+    fontFamily: Typography.semiBold,
+    fontSize: 13,
+    color: Colors.maroon,
+  },
+  timeError: {
+    marginTop: 8,
+    fontFamily: Typography.medium,
+    fontSize: 12,
+    color: Colors.danger,
+  },
+  titleInput: {
+    minHeight: 0,
   },
   textInput: {
     borderWidth: 1,

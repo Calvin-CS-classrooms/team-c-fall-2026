@@ -112,6 +112,16 @@ describe("computeCrowdRating", () => {
     expect(service.computeCrowdRating([oldest, newest])).toBe(80);
   });
 
+  test("uses the time the rating describes, so a later post about earlier today doesn't win", () => {
+    const aboutTwoHoursAgo = rating({
+      hoursAgo: 0,
+      crowdRating: 10,
+      visitedAt: new Date(NOW - 2 * HOUR).toISOString(),
+    });
+    const aboutOneHourAgo = rating({ hoursAgo: 1, crowdRating: 80 });
+    expect(service.computeCrowdRating([aboutTwoHoursAgo, aboutOneHourAgo])).toBe(80);
+  });
+
 });
 
 describe("computeCurrentNoiseLevel", () => {

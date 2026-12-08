@@ -125,4 +125,20 @@ describe('withLiveMetrics', () => {
     expect(first.overallRating).toBe(4);
     expect(second.overallRating).toBe(2.5);
   });
+  it('uses the time the rating describes, so a rating about earlier today does not win', () => {
+    const laterVisit = rating({ createdAt: '2026-11-13T12:00:00.000Z', crowdRating: 90, perceivedNoise: 'loud' });
+    const earlierVisit = rating({
+      createdAt: '2026-11-13T12:30:00.000Z',
+      visitedAt: '2026-11-13T09:00:00.000Z',
+      crowdRating: 10,
+      perceivedNoise: 'whisper',
+    });
+
+    const [fromAdded] = withLiveMetrics([space()], [], [laterVisit, earlierVisit]);
+    const [overLoaded] = withLiveMetrics([space({ crowdRating: 90 })], [laterVisit], [laterVisit, earlierVisit]);
+
+    expect(fromAdded).toMatchObject({ crowdRating: 90, currentNoiseLevel: 'loud' });
+    expect(overLoaded).toMatchObject({ crowdRating: 90, currentNoiseLevel: 'lowBuzz' });
+  });
+
 });
