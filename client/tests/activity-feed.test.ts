@@ -1,6 +1,7 @@
 // Tests the Home screen's live feed, built from real ratings (src/utils/activity-feed.ts).
 
 import { buildActivityFeed, FEED_LIMIT, feedMessage } from '@/utils/activity-feed';
+import { formatClockTime } from '@/utils/rating-time';
 import type { Location, Rating, Space } from '@/types';
 
 const NOW = new Date('2026-12-05T12:00:00Z').getTime();
@@ -75,4 +76,26 @@ describe('feedMessage', () => {
     expect(feedMessage(rating(1, 14, 0, { description: '   ' }))).toBe('4/5 stars · 40% full');
   });
 
+});
+
+describe('titles and visit times in the feed', () => {
+  test("puts the student's title on the feed row, trimmed, and leaves it off when blank", () => {
+    const [titled, blank] = buildActivityFeed(
+      [rating(1, 14, 1, { title: '  Quiet after lunch ' }), rating(2, 14, 2, { title: '  ' })],
+      lookup,
+    );
+
+    expect(titled.title).toBe('Quiet after lunch');
+    expect(blank).not.toHaveProperty('title');
+  });
+
+  test('starts the message with the visit time when it is earlier than the post', () => {
+    const posted = new Date(NOW).toISOString();
+    const visited = new Date(NOW - 3 * 60 * 60000).toISOString();
+
+    expect(feedMessage(rating(1, 14, 0, { createdAt: posted, visitedAt: visited }))).toBe(
+      `For ${formatClockTime(Date.parse(visited))} · 4/5 stars · 40% full`,
+    );
+    expect(feedMessage(rating(1, 14, 0, { createdAt: posted, visitedAt: posted }))).toBe('4/5 stars · 40% full');
+  });
 });

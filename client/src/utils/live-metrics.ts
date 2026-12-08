@@ -2,6 +2,7 @@
 // ratings are added and deleted after the app loads.
 
 import type { Rating, Space } from '@/types';
+import { ratingTime } from '@/utils/rating-time';
 
 /**
  * Returns the spaces with their metrics adjusted for ratings added or deleted
@@ -16,8 +17,9 @@ import type { Rating, Space } from '@/types';
  *   (start * weight + added stars - deleted stars) / (weight + added - deleted)
  *
  * With server data the starting value really is that average, so this gives
- * the exact new average. Crowd level and noise come from the newest rating
- * added since loading; until there is one, the loaded values stay.
+ * the exact new average. Crowd level and noise come from a rating added since
+ * loading when it describes a later time than every loaded rating of the
+ * space; a rating about earlier today doesn't replace a later one.
  *
  * @param spaces - Spaces as loaded, with their starting metrics.
  * @param loadedRatings - The ratings that were loaded with those spaces.
@@ -46,9 +48,16 @@ export function withLiveMetrics(spaces: Space[], loadedRatings: Rating[], curren
     const total = space.overallRating * weight + sumStars(addedHere) - sumStars(deletedHere);
     const overallRating = count > 0 ? Math.round((total / count) * 10) / 10 : 0;
 
-    const newest = [...addedHere].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    )[0];
+    // The newest added rating sets the live levels only if no loaded rating
+    // describes a later time.
+    const latestLoaded = Math.max(
+      -Infinity,
+      ...loadedRatings
+        .filter((rating) => rating.spaceId === space.id && currentIds.has(rating.id))
+        .map(ratingTime),
+    );
+    const newestAdded = [...addedHere].sort((a, b) => ratingTime(b) - ratingTime(a))[0];
+    const newest = newestAdded && ratingTime(newestAdded) >= latestLoaded ? newestAdded : undefined;
 
     return {
       ...space,

@@ -65,6 +65,40 @@ describe("ratings", () => {
     expect(response.body.isAnonymous).toBe(false);
   });
 
+  test("POST saves a trimmed title, and a rating without a time is for now", async () => {
+    const response = await request(app)
+      .post("/api/ratings")
+      .set("Authorization", alice.auth)
+      .send({ ...rating, title: "  Quiet after lunch  " });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.body.title).toBe("Quiet after lunch");
+    expect(response.body.visitedAt).toBe(response.body.createdAt);
+  });
+
+  test("POST saves an earlier visit time and a blank title as null", async () => {
+    const visitedAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const response = await request(app)
+      .post("/api/ratings")
+      .set("Authorization", alice.auth)
+      .send({ ...rating, title: "   ", visitedAt });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.body.title).toBeNull();
+    expect(response.body.visitedAt).toBe(visitedAt);
+  });
+
+  test("POST rejects a visit time in the future", async () => {
+    const visitedAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const response = await request(app)
+      .post("/api/ratings")
+      .set("Authorization", alice.auth)
+      .send({ ...rating, visitedAt });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe("visitedAt can't be in the future");
+  });
+
   test("PATCH lets the author change isAnonymous", async () => {
     const { body: created } = await request(app).post("/api/ratings").set("Authorization", alice.auth).send(rating);
     const response = await request(app)

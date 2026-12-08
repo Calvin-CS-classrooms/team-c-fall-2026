@@ -4,6 +4,7 @@ import { StarRating } from '@/components/star-rating';
 import { Colors, NoiseLabels } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { formatMinutesAgo } from '@/utils/format';
+import { visitLabel } from '@/utils/rating-time';
 import type { Rating } from '@/types';
 
 interface ReviewCardProps {
@@ -23,14 +24,19 @@ interface ReviewCardProps {
  */
 export function ReviewCard({ rating, author, minutesAgo, highlighted }: ReviewCardProps) {
   const note = rating.description?.trim();
+  const title = rating.title?.trim();
+  // "For 9:30 AM" when the student rated an earlier time than they posted.
+  const visit = visitLabel(rating);
   return (
     <View style={[styles.card, highlighted && styles.highlighted]} testID={`review-${rating.id}`}>
       <View style={styles.header}>
         <Text style={styles.author}>{author}</Text>
         <Text style={styles.time}>{formatMinutesAgo(minutesAgo)}</Text>
       </View>
+      {title ? <Text style={styles.title}>{title}</Text> : null}
       <StarRating value={rating.numStars} readOnly size={16} />
       <Text style={styles.meta}>
+        {visit ? `${visit} · ` : ''}
         {rating.crowdRating}% full · {NoiseLabels[rating.perceivedNoise]}
       </Text>
       {note ? <Text style={styles.note}>{note}</Text> : null}
@@ -59,6 +65,11 @@ const styles = StyleSheet.create({
   author: {
     fontFamily: Typography.semiBold,
     fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  title: {
+    fontFamily: Typography.bold,
+    fontSize: 15,
     color: Colors.textPrimary,
   },
   time: {

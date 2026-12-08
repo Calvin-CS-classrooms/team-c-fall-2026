@@ -32,6 +32,9 @@ export function Chip({ label, selected, onPress, icon, disabled }: ChipProps) {
     <PressableScale
       disabled={disabled}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
       // Style array: base chip style, plus conditional styles for the
       // selected, pressed, and disabled states.
       style={({ pressed }) => [

@@ -36,7 +36,13 @@ export function ActivityFeedRow({ item, onPress }: { item: ActivityFeedItem; onP
         <Ionicons name={NOISE_ICON[item.noise]} size={16} color={Colors.maroon} />
       </View>
       <View style={styles.content}>
-        <Text style={styles.location}>{item.locationName}</Text>
+        {/* The student's own headline comes first, with the place under it. */}
+        {item.title ? (
+          <Text style={styles.title} numberOfLines={2}>
+            {item.title}
+          </Text>
+        ) : null}
+        <Text style={[styles.location, item.title ? styles.locationUnderTitle : null]}>{item.locationName}</Text>
         <Text style={styles.message}>{item.message}</Text>
         <View style={styles.metaRow}>
           <Text style={styles.meta}>{NoiseLabels[item.noise]}</Text>
@@ -69,10 +75,19 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  title: {
+    fontFamily: Typography.bold,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
   location: {
     fontFamily: Typography.semiBold,
     fontSize: 13,
     color: Colors.textPrimary,
+  },
+  locationUnderTitle: {
+    fontSize: 12,
+    color: Colors.textSecondary,
   },
   message: {
     fontFamily: Typography.medium,
