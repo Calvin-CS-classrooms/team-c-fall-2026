@@ -22,7 +22,7 @@ So, we’re just going to ask you to do certain tasks, and please think out loud
 
 ### Reaction to homepage
 
-Go ahead and log in with your Calvin username and take a look at the home page.
+Go ahead and create a new account using your Calvin email and you should be receiving verificiation code. Log in and now take a look at the home page.
 What do you think this screen is for? What would you tap first, and why?
 
 (Optional: if they seem unsure, point out the **?** in the top right corner and
@@ -36,11 +36,11 @@ ask what they learned from the walkthrough.)
 3. Look at the Live Activity Feed on the home page. What did the most recent
    person say about their space? Now read all the reviews for that space.
    (US-03)
-4. You're sitting in Peet's Coffee. Rate how busy and how loud it is right now,
-   without your name showing. (US-04, US-09)
-5. Find the rating you just made in your profile, then delete it. (US-13)
-6. Save a spot you like as a favorite and find it on your profile. (US-07)
-7. You don't see a spot for the lobby in the basement of North Hall. Can you
+4. Let's say if you're sitting in [spaces]. Rate how busy and how loud it is right now. (US-04, US-09)
+5. Rate two more [spaces]. And do the same as previously. (US-04, US-09)
+6. Find the rating you just made in your profile. (US-13)
+7. Save a spot you like as a favorite and find it on your profile. (US-07)
+8. Try go through the list of spaces and see if there's any spaces that isn't listed here. (10) Can you
    suggest that spot to be added? (US-10)
 
 ### Notes for the facilitator
@@ -66,6 +66,7 @@ go off track. Don't read these out loud.
 - On a scale of 1–5, how easy was that?
 - What was the most confusing part?
 - Would you use this app?
+- Can you give any suggestion to improve this app?
 
 ## Thanks
 
