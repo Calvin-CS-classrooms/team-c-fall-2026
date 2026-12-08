@@ -1,10 +1,11 @@
+import { WEEKLY_HOURS_BY_BUILDING } from '@/data/location-hours';
 import type { Location } from '@/types';
 
 // latitude/longitude are building centres from OpenStreetMap, used to detect
 // which building the student is in. Business Building and Morren Fitness Center
 // had no OpenStreetMap match, so they have none yet and can't be detected; add
 // them once checked on a map.
-export let locations: Location[] = [
+const bundledLocations: Location[] = [
   {
     id: 1,
     name: 'Hekman Library',
@@ -101,6 +102,12 @@ export let locations: Location[] = [
     longitude: -85.5875886,
   },
 ];
+
+// Each bundled building gets Calvin's weekly hours.
+export let locations: Location[] = bundledLocations.map((location) => ({
+  ...location,
+  weeklyHours: WEEKLY_HOURS_BY_BUILDING[location.name] ?? [],
+}));
 
 export function getLocationById(id: number): Location | undefined {
   return locations.find((location) => location.id === id);

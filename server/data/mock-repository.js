@@ -7,6 +7,7 @@
 
 const users = require("../data-mock/users");
 const locations = require("../data-mock/locations");
+const locationHours = require("../data-mock/location-hours");
 const spaces = require("../data-mock/spaces");
 const floors = require("../data-mock/floors");
 const ratings = require("../data-mock/ratings");
@@ -36,6 +37,11 @@ async function updateUser(id, changes) {
 async function getAllLocations() {
   await delay();
   return locations;
+}
+
+async function getAllLocationHours() {
+  await delay();
+  return locationHours;
 }
 
 async function getLocationById(id) {
@@ -283,6 +289,7 @@ module.exports = {
   getUserNamesByIds,
   updateUser,
   getAllLocations,
+  getAllLocationHours,
   getLocationById,
   getAllSpaces,
   getSpaceById,

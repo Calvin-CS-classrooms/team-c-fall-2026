@@ -9,12 +9,14 @@ import { ActionButton } from '@/components/action-button';
 import { AppHeader } from '@/components/app-header';
 import { Chip } from '@/components/chip';
 import { ExploreSpaceRow } from '@/components/explore-space-row';
+import { OpenStatusBadge } from '@/components/open-status-badge';
 import { PressableScale } from '@/components/pressable-scale';
 import { SearchBar } from '@/components/search-bar';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
 import { categories } from '@/data/categories';
+import { openStatus } from '@/utils/hours';
 import {
   buildExploreGroups,
   EXPLORE_SORTS,
@@ -142,6 +144,7 @@ export function ExploreScreen() {
                     {/* The building's photo, shown once for all its spaces. */}
                     <Image source={group.location.image} style={styles.groupImage} contentFit="cover" />
                     <Text style={styles.groupTitle}>{group.location.name}</Text>
+                    <OpenStatusBadge status={openStatus(group.location, now)} compact />
                     <Ionicons name="chevron-forward" size={14} color={Colors.textMuted} />
                   </PressableScale>
                 ) : (

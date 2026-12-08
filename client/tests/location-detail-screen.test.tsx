@@ -23,6 +23,13 @@ const SAFE_AREA = {
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
 
+// Unmount after each test: the building page keeps a one-minute clock for its
+// open/closed status, and a screen left mounted keeps Jest from exiting.
+const mounted: ReactTestRenderer[] = [];
+afterEach(() => {
+  act(() => mounted.splice(0).forEach((renderer) => renderer.unmount()));
+});
+
 function renderScreen() {
   let renderer!: ReactTestRenderer;
   act(() => {
@@ -34,6 +41,7 @@ function renderScreen() {
       </SafeAreaProvider>,
     );
   });
+  mounted.push(renderer);
   return renderer;
 }
 
@@ -84,6 +92,25 @@ describe('LocationDetailScreen', () => {
     expect(text).toContain('Open Social Area');
     expect(text).toContain('H. Henry Meeter Center');
     expect(text).not.toContain('Wi-Fi');
+  });
+
+  it("shows whether the building is open and Calvin's hours for the week", () => {
+    // Monday, Dec 7, 2026 at 10 AM.
+    jest.useFakeTimers({ now: new Date(2026, 11, 7, 10, 0) });
+    try {
+      const view = renderScreen();
+      const card = view.root.findByProps({ testID: 'building-hours' });
+      const text = card
+        .findAll((node) => typeof node.props.children === 'string')
+        .map((node) => node.props.children)
+        .join('|');
+
+      expect(text).toContain('Open · closes 10:00 PM');
+      expect(text).toContain('Mon|8:00 AM – 10:00 PM');
+      expect(text).toContain('Sun|Closed');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("shows the building's overall rating from all of its spaces' ratings", () => {

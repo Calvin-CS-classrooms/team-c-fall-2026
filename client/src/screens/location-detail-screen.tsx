@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
 import { LandmarkCard } from '@/components/landmark-card';
+import { OpenStatusBadge } from '@/components/open-status-badge';
 import { PressableScale } from '@/components/pressable-scale';
 import { StarRating } from '@/components/star-rating';
 import { Colors } from '@/constants/colors';
@@ -15,12 +16,15 @@ import { categories } from '@/data/categories';
 import { getFloorById } from '@/data/floors';
 import { getLocationById } from '@/data/locations';
 import { getAmenityNamesBySpaceId } from '@/data/space-amenities';
+import { useNow } from '@/hooks/use-now';
+import { openStatus, weekSchedule } from '@/utils/hours';
 import { goBack } from '@/utils/navigation';
 import { summarizeSpaces, summaryLabel } from '@/utils/space-reviews';
 
 /**
- * Location detail screen: the building's overall rating (every rating in any
- * of its spaces) and all of its spaces, each with its rating and reviews.
+ * Location detail screen: whether the building is open and its hours for the
+ * week, the building's overall rating (every rating in any of its spaces) and
+ * all of its spaces, each with its rating and reviews.
  * Reached by tapping a location on the explore screen.
  */
 export function LocationDetailScreen() {
@@ -30,6 +34,9 @@ export function LocationDetailScreen() {
   const { isFavorite, toggleFavorite, spaces, ratings } = useAppData();
 
   const location = getLocationById(locationId);
+  const now = useNow();
+  const status = openStatus(location, now);
+  const schedule = location?.weeklyHours?.length ? weekSchedule(location.weeklyHours) : [];
   // From app state, so ratings posted since the app opened count.
   const locationSpaces = spaces.filter((space) => space.locationId === locationId);
   // Every rating in any of this building's spaces counts once.
@@ -71,6 +78,27 @@ export function LocationDetailScreen() {
           ) : null}
           {location ? <Text style={styles.description}>{location.description}</Text> : null}
         </View>
+
+        {schedule.length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.hoursCard} testID="building-hours">
+              <View style={styles.hoursHeader}>
+                <Text style={styles.sectionTitle}>Hours</Text>
+                <OpenStatusBadge status={status} />
+              </View>
+              {schedule.map((row) => {
+                const today = row.dayOfWeek === now.getDay();
+                return (
+                  <View key={row.day} style={styles.hoursRow}>
+                    <Text style={[styles.hoursDay, today && styles.hoursToday]}>{row.day}</Text>
+                    <Text style={[styles.hoursTime, today && styles.hoursToday]}>{row.hours}</Text>
+                  </View>
+                );
+              })}
+              <Text style={styles.hoursNote}>Calvin ID card access hours. Breaks and exam weeks can differ.</Text>
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Spaces</Text>
@@ -126,6 +154,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     alignSelf: 'flex-start',
+  },
+  hoursCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 14,
+    gap: 6,
+  },
+  hoursHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 4,
+  },
+  hoursRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  hoursDay: {
+    fontFamily: Typography.medium,
+    fontSize: 13,
+    color: Colors.textSecondary,
+    width: 40,
+  },
+  hoursTime: {
+    flex: 1,
+    textAlign: 'right',
+    fontFamily: Typography.medium,
+    fontSize: 13,
+    color: Colors.textPrimary,
+  },
+  hoursToday: {
+    fontFamily: Typography.bold,
+    color: Colors.textPrimary,
+  },
+  hoursNote: {
+    marginTop: 4,
+    fontFamily: Typography.medium,
+    fontSize: 11,
+    color: Colors.textMuted,
   },
   heroImage: {
     width: '100%',

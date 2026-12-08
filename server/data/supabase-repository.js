@@ -40,6 +40,13 @@ async function getAllLocations() {
   return data;
 }
 
+// Every building's opening periods (see supabase/migrations/20261208_location_hours.sql).
+async function getAllLocationHours() {
+  const { data, error } = await supabase.from("locationHours").select("locationId,dayOfWeek,opensAt,closesAt");
+  if (error) throw error;
+  return data;
+}
+
 async function getLocationById(id) {
   const { data, error } = await supabase.from("locations").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
@@ -311,6 +318,7 @@ async function createSpotSuggestion(suggestion) {
 }
 
 module.exports = {
+  getAllLocationHours,
   getUserByEmail,
   getUserNamesByIds,
   updateUser,

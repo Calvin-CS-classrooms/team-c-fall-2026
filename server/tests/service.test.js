@@ -7,6 +7,7 @@
 
 jest.mock("../data", () => ({
   getAllLocations: jest.fn(),
+  getAllLocationHours: jest.fn(),
   getLocationById: jest.fn(),
   getAllSpaces: jest.fn(),
   getSpaceById: jest.fn(),
@@ -278,7 +279,42 @@ describe("getLocations", () => {
 
     const [location] = await service.getLocations();
 
-    expect(location).toEqual({ id: 5, name: "Empty Hall", floors: [], spaces: [] });
+    expect(location).toEqual({ id: 5, name: "Empty Hall", floors: [], spaces: [], weeklyHours: [] });
+  });
+
+  test("adds each building's opening periods, sorted, as HH:MM", async () => {
+    repository.getAllLocations.mockResolvedValue([{ id: 1, name: "Gym" }, { id: 2, name: "Hall" }]);
+    repository.getAllFloors.mockResolvedValue([]);
+    repository.getAllSpaces.mockResolvedValue([]);
+    repository.getAllRatings.mockResolvedValue([]);
+    repository.getAllLocationHours.mockResolvedValue([
+      { locationId: 1, dayOfWeek: 1, opensAt: "12:00:00", closesAt: "21:00:00" },
+      { locationId: 1, dayOfWeek: 0, opensAt: "13:00:00", closesAt: "17:00:00" },
+      { locationId: 1, dayOfWeek: 1, opensAt: "06:00:00", closesAt: "09:00:00" },
+    ]);
+
+    const [gym, hall] = await service.getLocations();
+
+    expect(gym.weeklyHours).toEqual([
+      { dayOfWeek: 0, opensAt: "13:00", closesAt: "17:00" },
+      { dayOfWeek: 1, opensAt: "06:00", closesAt: "09:00" },
+      { dayOfWeek: 1, opensAt: "12:00", closesAt: "21:00" },
+    ]);
+    expect(hall.weeklyHours).toEqual([]);
+  });
+
+  test("still returns the buildings when the hours can't be read", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    repository.getAllLocations.mockResolvedValue([{ id: 1, name: "Gym" }]);
+    repository.getAllFloors.mockResolvedValue([]);
+    repository.getAllSpaces.mockResolvedValue([]);
+    repository.getAllRatings.mockResolvedValue([]);
+    repository.getAllLocationHours.mockRejectedValue(new Error("relation does not exist"));
+
+    const [gym] = await service.getLocations();
+
+    expect(gym.weeklyHours).toEqual([]);
+    warn.mockRestore();
   });
 
 });

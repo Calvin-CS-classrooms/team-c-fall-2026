@@ -2,7 +2,7 @@
 
 import type { Location, Rating, Space } from '@/types';
 import { isQuietSpot } from '@/utils/discovery';
-import { isOpenAt } from '@/utils/hours';
+import { isLocationOpen } from '@/utils/hours';
 import { summarizeRatings, type RatingSummary } from '@/utils/space-reviews';
 
 export type ExploreSort = 'least-busy' | 'best-rated' | 'most-reviewed';
@@ -73,7 +73,7 @@ export function buildExploreGroups(
       const location = byId.get(space.locationId);
       if (filters.categoryId !== null && space.categoryId !== filters.categoryId) return false;
       if (filters.quiet && !isQuietSpot(space)) return false;
-      if (filters.openNow && location && !(isOpenAt(location.hours, now) ?? true)) return false;
+      if (filters.openNow && location && !(isLocationOpen(location, now) ?? true)) return false;
       if (query) {
         const names = `${space.name} ${location?.name ?? ''}`.toLowerCase();
         if (!names.includes(query)) return false;

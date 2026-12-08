@@ -25,6 +25,13 @@ const SAFE_AREA = {
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
 
+// Unmount after each test: the building page keeps a one-minute clock for its
+// open/closed status, and a screen left mounted keeps Jest from exiting.
+const mounted: ReactTestRenderer[] = [];
+afterEach(() => {
+  act(() => mounted.splice(0).forEach((renderer) => renderer.unmount()));
+});
+
 function render(screen: React.ReactElement) {
   let renderer!: ReactTestRenderer;
   act(() => {
@@ -34,6 +41,7 @@ function render(screen: React.ReactElement) {
       </SafeAreaProvider>,
     );
   });
+  mounted.push(renderer);
   return renderer;
 }
 

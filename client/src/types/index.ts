@@ -27,6 +27,16 @@ export interface LocationHours {
   closingTime: string;
 }
 
+/**
+ * One period a building is open: dayOfWeek is 0 (Sunday) to 6 (Saturday), and
+ * times are "HH:MM". A closesAt at or before opensAt runs past midnight.
+ */
+export interface OpeningPeriod {
+  dayOfWeek: number;
+  opensAt: string;
+  closesAt: string;
+}
+
 export interface Location {
   id: number;
   name: string;
@@ -35,6 +45,11 @@ export interface Location {
   numFloors: number;
   numSpaces: number;
   hours: LocationHours; // later sourced from Google hours
+  /**
+   * When students can get in with their ID card, from Calvin's posted hours.
+   * A day with no periods is closed; missing or empty means hours unknown.
+   */
+  weeklyHours?: OpeningPeriod[];
   /** Building centre, used to detect which building the student is in. Missing if unknown. */
   latitude?: number;
   longitude?: number;
