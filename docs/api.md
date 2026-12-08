@@ -65,6 +65,10 @@ Returns one location in the same shape, or `404`.
   "hours": { "openingTime": "07:00", "closingTime": "22:00" },
   "latitude": 42.9303623,
   "longitude": -85.5821382,
+  "weeklyHours": [
+    { "dayOfWeek": 1, "opensAt": "07:00", "closesAt": "01:00" },
+    { "dayOfWeek": 6, "opensAt": "07:30", "closesAt": "20:00" }
+  ],
   "floors": [
     {
       "id": 1,
@@ -92,6 +96,8 @@ Returns one location in the same shape, or `404`.
 ```
 
 `image` is a key the client maps to a bundled image (see `client/src/services/locations-api.ts`).
+
+`weeklyHours` lists when students can get in with their ID card, from the `locationHours` table: one entry per opening period, with `dayOfWeek` from `0` (Sunday) to `6` (Saturday). A day can have several periods. A `closesAt` at or before `opensAt` runs past midnight into the next day, so `07:00`–`01:00` on Monday covers early Tuesday morning. A day with no entries is closed. An empty list means the building's hours aren't known; the app then treats it as open.
 
 `latitude` and `longitude` are the building's centre (from OpenStreetMap), used by the app to detect which building the student is in. They are missing when unknown. The student's own position is never sent to the server.
 

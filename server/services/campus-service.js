@@ -123,20 +123,52 @@ async function getSpacesByLocationId(locationId) {
 
 // --- Locations -------------------------------------------------------------
 
+// "07:00:00" (a Postgres time) -> "07:00".
+function toClock(time) {
+  return String(time).slice(0, 5);
+}
+
+// Each building's opening periods, keyed by location id. Days are 0 (Sunday)
+// to 6 (Saturday); a closesAt at or before opensAt runs past midnight. If the
+// hours can't be read (e.g. the locationHours table hasn't been created yet),
+// buildings get no hours, which the app treats as "hours unknown" rather than
+// failing to load any buildings.
+async function getWeeklyHoursByLocation() {
+  let rows;
+  try {
+    rows = await repository.getAllLocationHours();
+  } catch (err) {
+    console.warn("Could not load building hours:", err.message);
+    rows = [];
+  }
+  const byLocation = new Map();
+  for (const row of rows ?? []) {
+    const period = { dayOfWeek: row.dayOfWeek, opensAt: toClock(row.opensAt), closesAt: toClock(row.closesAt) };
+    if (!byLocation.has(row.locationId)) byLocation.set(row.locationId, []);
+    byLocation.get(row.locationId).push(period);
+  }
+  for (const periods of byLocation.values()) {
+    periods.sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.opensAt.localeCompare(b.opensAt));
+  }
+  return byLocation;
+}
+
 // Locations, floors, and enriched spaces are fetched in parallel and combined
 // here so the client receives one complete location object instead of having
 // to make separate requests and join the related data itself.
 async function getLocations() {
-  const [locations, floors, spaces] = await Promise.all([
+  const [locations, floors, spaces, hours] = await Promise.all([
     repository.getAllLocations(),
     repository.getAllFloors(),
     getSpaces(),
+    getWeeklyHoursByLocation(),
   ]);
 
   return locations.map((location) => ({
     ...location,
     floors: floors.filter((floor) => floor.locationId === location.id),
     spaces: spaces.filter((space) => space.locationId === location.id),
+    weeklyHours: hours.get(location.id) ?? [],
   }));
 }
 
@@ -147,15 +179,17 @@ async function getLocationById(id) {
   const location = await repository.getLocationById(id);
   if (!location) return null;
 
-  const [floors, spaces] = await Promise.all([
+  const [floors, spaces, hours] = await Promise.all([
     repository.getFloorsByLocationId(location.id),
     getSpacesByLocationId(location.id),
+    getWeeklyHoursByLocation(),
   ]);
 
   return {
     ...location,
     floors,
     spaces,
+    weeklyHours: hours.get(location.id) ?? [],
   };
 }
 

@@ -1,6 +1,6 @@
 import { getLocationById } from '@/data/locations';
 import type { Location, Rating, Space } from '@/types';
-import { isOpenAt } from '@/utils/hours';
+import { isLocationOpen } from '@/utils/hours';
 
 export type DiscoveryFilter = 'now-open' | 'quiet' | 'trending';
 
@@ -32,12 +32,12 @@ export interface DiscoveryOptions {
 }
 
 /**
- * Whether a space's building is open at `now`. Buildings without usable hours
- * (e.g. locations loaded from Supabase, which has no hours columns yet) count
- * as open, so Now Open never hides places we cannot judge.
+ * Whether a space's building is open at `now`, from Calvin's weekly hours.
+ * Buildings whose hours are unknown count as open, so Now Open never hides
+ * places we cannot judge.
  */
 export function isSpaceOpen(space: Space, now: Date, findLocation: (id: number) => Location | undefined): boolean {
-  return isOpenAt(findLocation(space.locationId)?.hours, now) ?? true;
+  return isLocationOpen(findLocation(space.locationId), now) ?? true;
 }
 
 export function applyDiscoveryFilters(

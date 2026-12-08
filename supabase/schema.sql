@@ -140,6 +140,18 @@ create table ratings (
   "visitedAt"       timestamptz
 );
 
+-- A building's opening periods: when students can get in with their ID card.
+-- "dayOfWeek" is 0 (Sunday) to 6 (Saturday); a "closesAt" at or before
+-- "opensAt" runs past midnight. A day with no rows is closed.
+create table "locationHours" (
+  id            integer generated always as identity primary key,
+  "locationId"  integer not null references locations (id) on delete cascade,
+  "dayOfWeek"   smallint not null check ("dayOfWeek" between 0 and 6),
+  "opensAt"     time not null,
+  "closesAt"    time not null,
+  unique ("locationId", "dayOfWeek", "opensAt")
+);
+
 -- Many-to-many: a user's saved spaces. The composite key prevents duplicates.
 create table favorites (
   "userId"     integer not null references users (id) on delete cascade,
@@ -196,6 +208,7 @@ alter table categories        enable row level security;
 alter table amenities         enable row level security;
 alter table users             enable row level security;
 alter table locations         enable row level security;
+alter table "locationHours"   enable row level security;
 alter table floors            enable row level security;
 alter table "spotSuggestions" enable row level security;
 alter table spaces            enable row level security;

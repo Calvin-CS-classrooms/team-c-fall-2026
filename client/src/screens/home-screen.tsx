@@ -25,6 +25,7 @@ import { buildActivityFeed } from '@/utils/activity-feed';
 import { groupSpacesByBuilding } from '@/utils/buildings';
 import { applyDiscoveryFilters, DISCOVERY_FILTERS, type DiscoveryFilter } from '@/utils/discovery';
 import { floorLabel } from '@/utils/geo';
+import { openStatus } from '@/utils/hours';
 import { ratingAuthorLabel } from '@/utils/ratings';
 
 /**
@@ -238,6 +239,7 @@ export function HomeScreen() {
                 name={item.location.name}
                 subtitle={spaceCountLabel(item.location.id, item.spaces.length)}
                 image={item.location.image}
+                openStatus={openStatus(item.location, new Date(now))}
                 onPress={() => router.push(`/location/${item.location.id}` as never)}
               />
             )}

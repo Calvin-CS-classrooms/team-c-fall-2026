@@ -3,10 +3,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { CapacityMeter } from '@/components/capacity-meter';
+import { OpenStatusBadge } from '@/components/open-status-badge';
 import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import type { BuildingStats } from '@/utils/buildings';
+import type { OpenStatus } from '@/utils/hours';
 
 interface LocationCardProps {
   stats: BuildingStats;
@@ -15,6 +17,8 @@ interface LocationCardProps {
   image?: ImageProps['source'];
   width?: number | `${number}%`;
   onPress?: () => void;
+  /** Whether the building is open now; shown as a tag on the photo. */
+  openStatus?: OpenStatus;
 }
 
 /**
@@ -31,7 +35,7 @@ interface LocationCardProps {
  *   the container (e.g. in a vertical list).
  * @param onPress - Optional handler called when the card is tapped.
  */
-export function LocationCard({ stats, name, subtitle, image, width = 220, onPress }: LocationCardProps) {
+export function LocationCard({ stats, name, subtitle, image, width = 220, onPress, openStatus }: LocationCardProps) {
   const imageSource = image ?? { uri: `https://placehold.co/400x200?text=${encodeURIComponent(name)}` };
 
   return (
@@ -41,7 +45,14 @@ export function LocationCard({ stats, name, subtitle, image, width = 220, onPres
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${name}, ${subtitle}` : name}
       style={({ pressed }) => [styles.card, { width }, pressed && styles.pressed]}>
-      <Image source={imageSource} style={styles.image} contentFit="cover" />
+      <View>
+        <Image source={imageSource} style={styles.image} contentFit="cover" />
+        {openStatus ? (
+          <View style={styles.statusTag}>
+            <OpenStatusBadge status={openStatus} compact />
+          </View>
+        ) : null}
+      </View>
       <View style={styles.body}>
         <View style={styles.titleRow}>
           {/* numberOfLines truncates long names to a single line. */}
@@ -79,6 +90,11 @@ const styles = StyleSheet.create({
   body: {
     padding: 12,
     gap: 6,
+  },
+  statusTag: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
   },
   titleRow: {
     flexDirection: 'row',
