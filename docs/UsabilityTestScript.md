@@ -22,7 +22,8 @@ So, we’re just going to ask you to do certain tasks, and please think out loud
 
 ### Reaction to homepage
 
-Go ahead and create a new account using your Calvin email and you should be receiving verificiation code. Log in and now take a look at the home page.
+Go ahead and create a new account with your Calvin email. You should receive a
+verification code by email. Log in, then take a look at the home page.
 What do you think this screen is for? What would you tap first, and why?
 
 (Optional: if they seem unsure, point out the **?** in the top right corner and
@@ -36,12 +37,13 @@ ask what they learned from the walkthrough.)
 3. Look at the Live Activity Feed on the home page. What did the most recent
    person say about their space? Now read all the reviews for that space.
    (US-03)
-4. Let's say if you're sitting in [spaces]. Rate how busy and how loud it is right now. (US-04, US-09)
-5. Rate two more [spaces]. And do the same as previously. (US-04, US-09)
-6. Find the rating you just made in your profile. (US-13)
+4. Let's say you're sitting in [space]. Rate how busy and how loud it is right
+   now. (US-04, US-09)
+5. Rate two more spaces, [space] and [space], the same way. (US-04, US-09)
+6. Find the ratings you just made in your profile. (US-13)
 7. Save a spot you like as a favorite and find it on your profile. (US-07)
-8. Try go through the list of spaces and see if there's any spaces that isn't listed here. (10) Can you
-   suggest that spot to be added? (US-10)
+8. Try going through the list of spaces and see if any spaces aren't listed.
+   Can you suggest that spot to be added? (US-10)
 
 ### Notes for the facilitator
 
@@ -55,11 +57,12 @@ go off track. Don't read these out loud.
 3. Taps the newest item in the Live Activity Feed, reads the pop-up, then taps
    **See all reviews for this space**.
 4. Taps **+** → **Rate a space** (or **Rate this space** on the building page),
-   picks Peet's, sets crowd and noise, and turns on **Post anonymously**.
-5. Opens Profile → **Your Rating History** and deletes the rating.
-6. Taps the bookmark on a space, then finds it on Profile under its building.
-7. Taps **+** → **Suggest a new space**, picks North Hall, and describes the
-   basement lobby.
+   picks the space, sets crowd and noise, and submits.
+5. Rates the two other spaces the same way.
+6. Opens Profile → **Your Rating History** and finds the ratings.
+7. Taps the bookmark on a space, then finds it on Profile under its building.
+8. Looks through Explore for a space that's missing, then taps **+** →
+   **Suggest a new space**, picks the building, and describes the spot.
 
 ## Summary
 
