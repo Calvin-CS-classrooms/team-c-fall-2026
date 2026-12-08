@@ -58,4 +58,8 @@ it('sends the anonymous choice, but not the author', async () => {
     description: '',
     isAnonymous: true,
   });
+
+  // The server is "up", so the app refreshes ratings on a timer; unmount so
+  // that timer stops and Jest can exit.
+  act(() => renderer.unmount());
 });
