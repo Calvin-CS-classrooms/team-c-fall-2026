@@ -17,7 +17,7 @@ jest.mock('@/services/auth-api', () => jest.requireActual('./support/fake-auth-a
 jest.mock('@/services/campus-api', () => ({
   fetchFavorites: jest.fn(),
   fetchRatings: jest.fn(() => Promise.resolve([])),
-  updateRatingAnonymity: jest.fn(),
+  updateRating: jest.fn(),
   submitRating: jest.fn(),
   deleteRating: jest.fn(),
   createFavorite: jest.fn(),
@@ -28,7 +28,7 @@ jest.mock('@/services/campus-api', () => ({
 
 const api = jest.requireMock('@/services/campus-api') as {
   fetchFavorites: jest.Mock;
-  updateRatingAnonymity: jest.Mock;
+  updateRating: jest.Mock;
   submitRating: jest.Mock;
   deleteRating: jest.Mock;
   createFavorite: jest.Mock;
@@ -236,7 +236,7 @@ describe('optimistic updates with revert', () => {
 
   it('uses the id the server gives a new rating', async () => {
     api.submitRating.mockResolvedValue({ id: 9001, createdAt: '2026-12-04T10:00:00.000Z' });
-    api.updateRatingAnonymity.mockResolvedValue({});
+    api.updateRating.mockResolvedValue({});
     const view = renderContext();
     await logInAs(view);
 
@@ -244,12 +244,12 @@ describe('optimistic updates with revert', () => {
     await flush();
     act(() => getNode(view, 'make-first-anonymous').props.onPress());
 
-    expect(api.updateRatingAnonymity).toHaveBeenCalledWith(9001, true);
+    expect(api.updateRating).toHaveBeenCalledWith(9001, { isAnonymous: true });
   });
 
   it('changes a rating back to public when the server rejects the anonymity change', async () => {
     api.submitRating.mockResolvedValue({ id: 9002, createdAt: '2026-12-04T10:00:00.000Z' });
-    api.updateRatingAnonymity.mockRejectedValue(new Error('API returned 500'));
+    api.updateRating.mockRejectedValue(new Error('API returned 500'));
     const view = renderContext();
     await logInAs(view);
     act(() => getNode(view, 'add-rating').props.onPress());

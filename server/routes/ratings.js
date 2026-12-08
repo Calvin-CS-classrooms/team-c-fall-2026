@@ -11,8 +11,11 @@ const {
 } = require("../services/campus-service");
 
 const {
+  EDITABLE_FIELDS,
   parsePositiveInteger,
   validateRating,
+  validateRatingChanges,
+  validateVisitTimeChange,
 } = require("../utils/rating-validation");
 
 const { requireAuth } = require("../middleware/require-auth");
@@ -111,17 +114,42 @@ async function findOwnRating(req, res) {
   return rating;
 }
 
-// Change whether one of your ratings shows your name. Body: { isAnonymous }
+// Edit one of your ratings. Body: any of numStars, crowdRating, perceivedNoise,
+// description, title, visitedAt and isAnonymous. The space can't change. A
+// change to anything but isAnonymous stamps editedAt, which the app shows as
+// "Edited". visitedAt can only move within the day before posting, and only
+// while the rating is less than 24 hours old; null resets it to the posting time.
 router.patch("/:id", requireAuth, async (req, res) => {
-  const { isAnonymous } = req.body ?? {};
-  if (typeof isAnonymous !== "boolean") {
-    return res.status(400).json({ error: "isAnonymous must be a boolean" });
+  const body = req.body ?? {};
+  const validationError = validateRatingChanges(body);
+  if (validationError) {
+    return res.status(400).json({ error: validationError });
   }
 
   try {
     const rating = await findOwnRating(req, res);
     if (!rating) return;
-    res.json(await updateRating(rating.id, { isAnonymous }));
+
+    const changes = {};
+    for (const field of EDITABLE_FIELDS) {
+      if (field in body) changes[field] = body[field];
+    }
+
+    if ("visitedAt" in changes) {
+      const timeError = validateVisitTimeChange(changes.visitedAt, rating);
+      if (timeError) return res.status(400).json({ error: timeError });
+      changes.visitedAt = changes.visitedAt === null
+        ? rating.createdAt
+        : new Date(changes.visitedAt).toISOString();
+    }
+    if ("title" in changes) changes.title = changes.title?.trim() || null;
+    if ("description" in changes) changes.description = changes.description ?? "";
+
+    if (Object.keys(changes).some((field) => field !== "isAnonymous")) {
+      changes.editedAt = new Date().toISOString();
+    }
+
+    res.json(await updateRating(rating.id, changes));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

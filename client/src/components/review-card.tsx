@@ -31,7 +31,7 @@ export function ReviewCard({ rating, author, minutesAgo, highlighted }: ReviewCa
     <View style={[styles.card, highlighted && styles.highlighted]} testID={`review-${rating.id}`}>
       <View style={styles.header}>
         <Text style={styles.author}>{author}</Text>
-        <Text style={styles.time}>{formatMinutesAgo(minutesAgo)}</Text>
+        <Text style={styles.time}>{`${formatMinutesAgo(minutesAgo)}${rating.editedAt ? ' · Edited' : ''}`}</Text>
       </View>
       {title ? <Text style={styles.title}>{title}</Text> : null}
       <StarRating value={rating.numStars} readOnly size={16} />

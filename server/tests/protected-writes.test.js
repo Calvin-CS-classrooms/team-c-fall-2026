@@ -110,6 +110,58 @@ describe("ratings", () => {
     expect(response.body.isAnonymous).toBe(true);
   });
 
+  test("PATCH edits the content and marks the rating edited", async () => {
+    const { body: created } = await request(app).post("/api/ratings").set("Authorization", alice.auth).send(rating);
+    const visitedAt = new Date(Date.parse(created.createdAt) - 60 * 60 * 1000).toISOString();
+    const response = await request(app)
+      .patch(`/api/ratings/${created.id}`)
+      .set("Authorization", alice.auth)
+      .send({ numStars: 2, crowdRating: 90, perceivedNoise: "loud", title: "  Packed  ", description: null, visitedAt });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({
+      id: created.id,
+      spaceId: rating.spaceId,
+      numStars: 2,
+      crowdRating: 90,
+      perceivedNoise: "loud",
+      title: "Packed",
+      description: "",
+      visitedAt,
+      editedAt: expect.any(String),
+    });
+  });
+
+  test("PATCH of only isAnonymous doesn't mark the rating edited", async () => {
+    const { body: created } = await request(app).post("/api/ratings").set("Authorization", alice.auth).send(rating);
+    const response = await request(app)
+      .patch(`/api/ratings/${created.id}`)
+      .set("Authorization", alice.auth)
+      .send({ isAnonymous: true });
+
+    expect(response.body.editedAt).toBeUndefined();
+  });
+
+  test("PATCH rejects moving the visit after the posting time", async () => {
+    const { body: created } = await request(app).post("/api/ratings").set("Authorization", alice.auth).send(rating);
+    const response = await request(app)
+      .patch(`/api/ratings/${created.id}`)
+      .set("Authorization", alice.auth)
+      .send({ visitedAt: new Date(Date.parse(created.createdAt) + 60 * 60 * 1000).toISOString() });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe("visitedAt can't be after the rating was posted");
+  });
+
+  test("PATCH can't move a rating to another space", async () => {
+    const response = await request(app)
+      .patch("/api/ratings/1")
+      .set("Authorization", alice.auth)
+      .send({ spaceId: 3 });
+
+    expect(response.statusCode).toBe(400);
+  });
+
   test("PATCH rejects a non-boolean isAnonymous", async () => {
     const response = await request(app)
       .patch("/api/ratings/1")

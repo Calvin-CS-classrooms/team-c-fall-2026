@@ -41,7 +41,7 @@ export function ProfileScreen() {
     ratings,
     markHelpful,
     deleteRating,
-    setRatingAnonymous,
+    editRating,
   } = useAppData();
   const router = useRouter();
   // Pinned spaces under the building they're in.
@@ -170,7 +170,7 @@ export function ProfileScreen() {
                   name={placeName(rating.spaceId)}
                   onMarkHelpful={() => markHelpful(rating.id)}
                   onDelete={() => deleteRating(rating.id)}
-                  onSetAnonymous={(isAnonymous) => setRatingAnonymous(rating.id, isAnonymous)}
+                  onEdit={(changes) => editRating(rating.id, changes)}
                 />
               ))}
               {myRatings.length === 0 ? (

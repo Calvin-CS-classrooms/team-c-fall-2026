@@ -23,7 +23,7 @@ import { spaceIdFromParam } from '@/utils/route-params';
  * page) preselects that space in the form.
  */
 export function RatingsScreen() {
-  const { ratings, addRating, markHelpful, deleteRating, setRatingAnonymous, account, settings } = useAppData();
+  const { ratings, addRating, markHelpful, deleteRating, editRating, account, settings } = useAppData();
   const requestedSpaceId = spaceIdFromParam(useLocalSearchParams<{ spaceId?: string }>().spaceId);
   const myRatings = ratings.filter((rating) => isOwnRating(rating, account?.id));
   // Total helpful votes across all of the user's ratings.
@@ -74,7 +74,7 @@ export function RatingsScreen() {
                   name={space?.name ?? `Space ${rating.spaceId}`}
                   onMarkHelpful={() => markHelpful(rating.id)}
                   onDelete={() => deleteRating(rating.id)}
-                  onSetAnonymous={(isAnonymous) => setRatingAnonymous(rating.id, isAnonymous)}
+                  onEdit={(changes) => editRating(rating.id, changes)}
                 />
               );
             })}

@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Colors, NoiseLabels } from '@/constants/colors';
+import { EditRatingSheet } from '@/components/edit-rating-sheet';
 import { PressableScale } from '@/components/pressable-scale';
 import { StarRating } from '@/components/star-rating';
-import { ToggleSwitch } from '@/components/toggle-switch';
 import { Typography } from '@/constants/typography';
 import { confirmAction } from '@/utils/confirm';
 import { formatMinutesAgo } from '@/utils/format';
-import type { Rating } from '@/types';
+import type { Rating, RatingChanges } from '@/types';
 
 // Stable "now" used to compute relative timestamps without calling the
 // impure Date.now() during render.
@@ -21,8 +21,8 @@ interface RatingHistoryRowProps {
   onMarkHelpful: () => void;
   /** Only provided for ratings the current user owns. */
   onDelete?: () => void;
-  /** Only provided for ratings the current user owns: show or hide their name. */
-  onSetAnonymous?: (isAnonymous: boolean) => void;
+  /** Only provided for ratings the current user owns: save an edit. */
+  onEdit?: (changes: RatingChanges) => void;
 }
 
 export function confirmDeleteRating(rating: Rating, name: string, onDelete: () => void) {
@@ -38,25 +38,26 @@ export function confirmDeleteRating(rating: Rating, name: string, onDelete: () =
  * A single rating in the user's rating history on the ratings screen.
  * Shows the space, star rating, optional description, crowd/noise/age
  * metadata, plus buttons to mark the rating helpful or delete it. On your own
- * ratings, Edit opens a Post anonymously switch so you can hide or show your name.
+ * ratings, Edit opens the rating form filled in with this rating, to change
+ * anything but the space (including whether your name is shown).
  *
  * @param rating - The rating to display.
  * @param name - The resolved name of the rated space's location.
  * @param onMarkHelpful - Called when the "Helpful" button is tapped.
  * @param onDelete - Called when the delete button is tapped.
- * @param onSetAnonymous - Called with the new choice when Post anonymously is toggled.
+ * @param onEdit - Called with the changed fields when an edit is saved.
  */
-export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onSetAnonymous }: RatingHistoryRowProps) {
-  // Whether the edit panel (Post anonymously switch) is open.
+export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onEdit }: RatingHistoryRowProps) {
+  // Whether the edit sheet is open.
   const [editing, setEditing] = useState(false);
 
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
         <Text style={styles.location}>{name}</Text>
-        {onSetAnonymous ? (
+        {onEdit ? (
           <PressableScale
-            onPress={() => setEditing((value) => !value)}
+            onPress={() => setEditing(true)}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={`Edit rating for ${name}`}
@@ -81,34 +82,16 @@ export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onSetA
           <Ionicons name="eye-off-outline" size={12} color={Colors.textSecondary} />
           <Text style={styles.anonymousText}>Posted anonymously</Text>
         </View>
-      ) : onSetAnonymous ? (
+      ) : onEdit ? (
         <View style={styles.anonymousTag}>
           <Ionicons name="person-outline" size={12} color={Colors.textSecondary} />
           <Text style={styles.anonymousText}>Your name is shown</Text>
         </View>
       ) : null}
 
-      {editing && onSetAnonymous ? (
-        <View style={styles.editPanel}>
-          <View style={styles.editRow}>
-            <View style={styles.editText}>
-              <Text style={styles.editTitle}>Post anonymously</Text>
-              <Text style={styles.editSubtitle}>Hide your name on this rating</Text>
-            </View>
-            <ToggleSwitch
-              value={Boolean(rating.isAnonymous)}
-              onValueChange={onSetAnonymous}
-              accessibilityLabel="Post anonymously"
-            />
-          </View>
-          <PressableScale
-            onPress={() => setEditing(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Done editing"
-            style={styles.doneButton}>
-            <Text style={styles.doneText}>Done</Text>
-          </PressableScale>
-        </View>
+      {/* Mounted only while open, so each edit starts from the rating's current values. */}
+      {editing && onEdit ? (
+        <EditRatingSheet rating={rating} visible onClose={() => setEditing(false)} onSave={onEdit} />
       ) : null}
 
       <StarRating value={rating.numStars} readOnly size={16} />
@@ -120,6 +103,7 @@ export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onSetA
         <Text style={styles.meta}>{rating.crowdRating}% busy</Text>
         <Text style={styles.meta}>· {NoiseLabels[rating.perceivedNoise]}</Text>
         <Text style={styles.meta}>· {formatMinutesAgo(Math.floor((NOW - new Date(rating.createdAt).getTime()) / 60000))}</Text>
+        {rating.editedAt ? <Text style={styles.meta}>· Edited</Text> : null}
       </View>
 
       <PressableScale style={styles.helpfulButton} onPress={onMarkHelpful}>
@@ -147,40 +131,6 @@ const styles = StyleSheet.create({
   editButton: {
     marginLeft: 'auto',
     marginRight: 14,
-  },
-  editPanel: {
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: Colors.surfaceAlt,
-  },
-  editRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  editText: {
-    flex: 1,
-  },
-  editTitle: {
-    fontFamily: Typography.semiBold,
-    fontSize: 13,
-    color: Colors.textPrimary,
-  },
-  editSubtitle: {
-    fontFamily: Typography.medium,
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  doneButton: {
-    alignSelf: 'flex-end',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  doneText: {
-    fontFamily: Typography.bold,
-    fontSize: 13,
-    color: Colors.maroon,
   },
   anonymousTag: {
     flexDirection: 'row',

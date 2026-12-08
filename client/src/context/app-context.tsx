@@ -24,7 +24,7 @@ import {
   fetchFavorites,
   fetchRatings,
   submitRating,
-  updateRatingAnonymity,
+  updateRating,
   updateUser,
 } from '@/services/campus-api';
 import type {
@@ -34,6 +34,7 @@ import type {
   NewRatingInput,
   NewSuggestionInput,
   Rating,
+  RatingChanges,
   Space,
   SpotSuggestion,
   SuggestionVote,
@@ -42,6 +43,7 @@ import type {
 import { isCalvinEmail } from '@/utils/verification';
 import { hasSuggestedToday } from '@/utils/suggestions';
 import { withLiveMetrics } from '@/utils/live-metrics';
+import { applyRatingChanges } from '@/utils/rating-edit';
 
 export const ACCOUNT_DELETION_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -78,6 +80,8 @@ interface AppContextValue {
   addRating: (input: NewRatingInput) => void;
   markHelpful: (id: number) => void;
   deleteRating: (id: number) => void;
+  /** Change one of your own ratings (any field but the space). */
+  editRating: (id: number, changes: RatingChanges) => void;
   /** Show or hide the author of one of your own ratings. */
   setRatingAnonymous: (id: number, isAnonymous: boolean) => void;
   /** Reloads every student's ratings from the server (also done every 30 seconds). */
@@ -327,28 +331,37 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
     );
   }, []);
 
-  // Changes whether one of the signed-in student's ratings shows their name.
-  // The local state updates immediately; if the server sync fails, it is
-  // changed back and the user is notified.
-  const setRatingAnonymous = useCallback(
-    (id: number, isAnonymous: boolean) => {
-      if (!account) return;
+  // Edits one of the signed-in student's ratings. The local state updates
+  // immediately; the server's saved copy replaces it when it arrives, and if
+  // the sync fails the rating is changed back and the user is notified.
+  const editRating = useCallback(
+    (id: number, changes: RatingChanges) => {
+      if (!account || Object.keys(changes).length === 0) return;
       const own = (rating: Rating) => rating.id === id && rating.userId === account.id;
       const previous = ratings.find(own);
       if (!previous) return;
-      setRatings((prev) => prev.map((rating) => (own(rating) ? { ...rating, isAnonymous } : rating)));
+      setRatings((prev) => prev.map((rating) => (own(rating) ? applyRatingChanges(rating, changes, new Date()) : rating)));
 
       if (serverAvailable) {
-        updateRatingAnonymity(id, isAnonymous).catch((error) => {
-          setRatings((prev) =>
-            prev.map((rating) => (own(rating) ? { ...rating, isAnonymous: previous.isAnonymous } : rating)),
-          );
-          setServerError('Your change could not be saved. Please try again.');
-          console.warn('Failed to sync rating anonymity to server:', error);
-        });
+        updateRating(id, changes)
+          .then((saved) => {
+            if (saved?.id === id) {
+              setRatings((prev) => prev.map((rating) => (own(rating) ? { ...rating, ...saved } : rating)));
+            }
+          })
+          .catch((error) => {
+            setRatings((prev) => prev.map((rating) => (own(rating) ? previous : rating)));
+            setServerError('Your change could not be saved. Please try again.');
+            console.warn('Failed to sync rating edit to server:', error);
+          });
       }
     },
     [account, ratings, serverAvailable],
+  );
+
+  const setRatingAnonymous = useCallback(
+    (id: number, isAnonymous: boolean) => editRating(id, { isAnonymous }),
+    [editRating],
   );
 
   // Removes the rating with the given id, but only if the current user owns it.
@@ -582,6 +595,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       addRating,
       markHelpful,
       deleteRating,
+      editRating,
       setRatingAnonymous,
       refreshRatings,
       suggestions,
@@ -614,6 +628,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       addRating,
       markHelpful,
       deleteRating,
+      editRating,
       setRatingAnonymous,
       refreshRatings,
       suggestions,

@@ -2,6 +2,8 @@ const {
   VALID_NOISE_LEVELS,
   parsePositiveInteger,
   validateRating,
+  validateRatingChanges,
+  validateVisitTimeChange,
 } = require("../utils/rating-validation");
 
 describe("parsePositiveInteger", () => {
@@ -218,5 +220,59 @@ describe("validateRating", () => {
         isAnonymous: "yes",
       }),
     ).toBe("isAnonymous must be a boolean");
+  });
+});
+
+describe("validateRatingChanges", () => {
+  test("accepts any mix of editable fields", () => {
+    expect(validateRatingChanges({ numStars: 2, title: "Got loud", perceivedNoise: "loud" })).toBeNull();
+  });
+
+  test("lets the optional fields be cleared with null", () => {
+    expect(validateRatingChanges({ title: null, description: null, visitedAt: null })).toBeNull();
+  });
+
+  test("rejects an empty edit", () => {
+    expect(validateRatingChanges({})).toMatch(/at least one of/);
+  });
+
+  test("rejects a change of space", () => {
+    expect(validateRatingChanges({ spaceId: 3, numStars: 4 })).toMatch(/spaceId can't be changed/);
+  });
+
+  test("rejects bad values and clearing a required field", () => {
+    expect(validateRatingChanges({ numStars: 9 })).toBe("numStars must be an integer between 1 and 5");
+    expect(validateRatingChanges({ crowdRating: null })).toBe("crowdRating must be an integer between 0 and 100");
+    expect(validateRatingChanges({ isAnonymous: "yes" })).toBe("isAnonymous must be a boolean");
+  });
+});
+
+describe("validateVisitTimeChange", () => {
+  const now = Date.parse("2026-12-07T18:00:00Z");
+  const posted = { createdAt: "2026-12-07T15:00:00Z", visitedAt: "2026-12-07T15:00:00Z" };
+
+  test("allows a time earlier than posting, within the day before it", () => {
+    expect(validateVisitTimeChange("2026-12-07T12:30:00Z", posted, now)).toBeNull();
+  });
+
+  test("allows resetting the visit to the posting time with null", () => {
+    expect(validateVisitTimeChange(null, { ...posted, visitedAt: "2026-12-07T12:00:00Z" }, now)).toBeNull();
+  });
+
+  test("rejects a time after the rating was posted", () => {
+    expect(validateVisitTimeChange("2026-12-07T16:00:00Z", posted, now)).toBe(
+      "visitedAt can't be after the rating was posted",
+    );
+  });
+
+  test("rejects a time more than a day before posting", () => {
+    expect(validateVisitTimeChange("2026-12-06T14:00:00Z", posted, now)).toMatch(/within 24 hours before/);
+  });
+
+  test("locks the time once the rating is more than a day old", () => {
+    const later = Date.parse("2026-12-09T09:00:00Z");
+    expect(validateVisitTimeChange("2026-12-07T14:00:00Z", posted, later)).toMatch(/can't be changed/);
+    // Sending the time it already has is fine.
+    expect(validateVisitTimeChange("2026-12-07T15:00:00Z", posted, later)).toBeNull();
   });
 });

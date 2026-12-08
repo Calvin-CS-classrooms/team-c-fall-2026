@@ -137,7 +137,9 @@ create table ratings (
   -- Optional headline shown in the live activity feed.
   title             varchar(60),
   -- The time the rating describes; null means the same as "createdAt".
-  "visitedAt"       timestamptz
+  "visitedAt"       timestamptz,
+  -- When the author last edited it; null if never edited.
+  "editedAt"        timestamptz
 );
 
 -- A building's opening periods: when students can get in with their ID card.

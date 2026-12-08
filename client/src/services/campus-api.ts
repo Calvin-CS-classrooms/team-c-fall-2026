@@ -13,6 +13,7 @@ import type {
   NewRatingInput,
   NoiseLevel,
   Rating,
+  RatingChanges,
   Space,
   SpotSuggestion,
   User,
@@ -60,12 +61,12 @@ export function submitRating(rating: NewRatingInput): Promise<Rating> {
   });
 }
 
-/** Shows or hides your name on one of your ratings via PATCH /api/ratings/:id. */
-export function updateRatingAnonymity(id: number, isAnonymous: boolean): Promise<Rating> {
+/** Edits one of your ratings via PATCH /api/ratings/:id, sending only the changed fields. */
+export function updateRating(id: number, changes: RatingChanges): Promise<Rating> {
   return authFetchJson<Rating>(`/api/ratings/${id}`, {
     method: 'PATCH',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ isAnonymous }),
+    body: JSON.stringify(changes),
   });
 }
 
