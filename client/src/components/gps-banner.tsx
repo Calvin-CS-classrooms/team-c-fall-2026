@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import type { LocationStatus } from '@/hooks/use-current-building';
@@ -68,7 +69,7 @@ export function GpsBanner({
           {floors.map((floor) => {
             const isSelected = floor.spaceId === selectedSpaceId;
             return (
-              <Pressable
+              <PressableScale
                 key={floor.spaceId}
                 onPress={() => onSelectSpace(floor.spaceId)}
                 accessibilityRole="button"
@@ -76,12 +77,12 @@ export function GpsBanner({
                 accessibilityState={{ selected: isSelected }}
                 style={[styles.floorChip, isSelected && styles.floorChipSelected]}>
                 <Text style={[styles.floorText, isSelected && styles.floorTextSelected]}>{floor.label}</Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </ScrollView>
 
-        <Pressable
+        <PressableScale
           onPress={onRate}
           disabled={!selected}
           accessibilityRole="button"
@@ -90,7 +91,7 @@ export function GpsBanner({
           style={[styles.rateButton, !selected && styles.rateButtonDisabled]}>
           <Ionicons name="star" size={14} color={Colors.maroon} />
           <Text style={styles.rateText}>{selected ? `Rate ${selected.label}` : 'Pick a floor to rate it'}</Text>
-        </Pressable>
+        </PressableScale>
       </View>
     );
   }
@@ -154,7 +155,7 @@ export function GpsBanner({
   const prompt = prompts[status];
 
   return (
-    <Pressable
+    <PressableScale
       onPress={prompt.onPress}
       accessibilityRole="button"
       accessibilityLabel={prompt.label}
@@ -167,7 +168,7 @@ export function GpsBanner({
         <Text style={styles.subtitle}>{prompt.subtitle}</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color={Colors.white} />
-    </Pressable>
+    </PressableScale>
   );
 }
 

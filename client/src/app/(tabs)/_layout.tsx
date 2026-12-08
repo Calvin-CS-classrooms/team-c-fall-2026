@@ -30,6 +30,8 @@ export default function TabsLayout() {
         backBehavior="history"
         screenOptions={{
           headerShown: false,
+          // Cross-fade between tabs instead of snapping.
+          animation: 'fade',
           tabBarActiveTintColor: Colors.maroon,
           tabBarInactiveTintColor: Colors.textMuted,
           tabBarShowLabel: false,

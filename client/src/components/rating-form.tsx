@@ -1,9 +1,10 @@
 import { useState, type ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { CapacitySlider } from '@/components/capacity-slider';
 import { Chip } from '@/components/chip';
+import { PressableScale } from '@/components/pressable-scale';
 import { StarRating } from '@/components/star-rating';
 import { ToggleSwitch } from '@/components/toggle-switch';
 import { Colors, NoiseLabels } from '@/constants/colors';
@@ -162,13 +163,13 @@ export function RatingForm({
         multiline
       />
 
-      <Pressable
+      <PressableScale
         style={styles.submitButton}
         onPress={handleSubmit}
         accessibilityRole="button"
         accessibilityLabel="Submit rating">
         <Text style={styles.submitText}>{submitLabel}</Text>
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }
@@ -195,7 +196,7 @@ interface PickerFieldProps {
 function PickerField({ icon, accessibilityLabel, value, open, onToggle, options, onSelect }: PickerFieldProps) {
   return (
     <>
-      <Pressable
+      <PressableScale
         style={styles.picker}
         onPress={onToggle}
         accessibilityRole="button"
@@ -206,11 +207,11 @@ function PickerField({ icon, accessibilityLabel, value, open, onToggle, options,
           <Text style={styles.pickerText}>{value}</Text>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.textSecondary} />
-      </Pressable>
+      </PressableScale>
       {open ? (
         <View style={styles.pickerList}>
           {options.map((option) => (
-            <Pressable
+            <PressableScale
               key={option.key}
               style={styles.pickerOption}
               onPress={() => onSelect(option.key)}
@@ -221,7 +222,7 @@ function PickerField({ icon, accessibilityLabel, value, open, onToggle, options,
                 {option.label}
               </Text>
               {option.selected ? <Ionicons name="checkmark" size={16} color={Colors.maroon} /> : null}
-            </Pressable>
+            </PressableScale>
           ))}
         </View>
       ) : null}

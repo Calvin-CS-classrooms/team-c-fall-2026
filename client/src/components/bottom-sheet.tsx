@@ -3,6 +3,7 @@ import { useState, type PropsWithChildren } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { ScrollLockProvider } from '@/components/scroll-lock';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -41,9 +42,9 @@ export function BottomSheet({ visible, onClose, title, children }: PropsWithChil
           <View style={styles.grabber} />
           <View style={styles.headerRow}>
             <Text style={styles.title}>{title}</Text>
-            <Pressable onPress={onClose} hitSlop={8}>
+            <PressableScale onPress={onClose} hitSlop={8}>
               <Ionicons name="close" size={22} color={Colors.textSecondary} />
-            </Pressable>
+            </PressableScale>
           </View>
           <ScrollView
             showsVerticalScrollIndicator={false}

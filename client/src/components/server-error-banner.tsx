@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
@@ -22,9 +23,9 @@ export function ServerErrorBanner({ message, onDismiss }: ServerErrorBannerProps
     <View style={styles.container} accessibilityRole="alert">
       <Ionicons name="alert-circle" size={18} color={Colors.danger} />
       <Text style={styles.message}>{message}</Text>
-      <Pressable onPress={onDismiss} hitSlop={8} accessibilityRole="button" accessibilityLabel="Dismiss error">
+      <PressableScale onPress={onDismiss} hitSlop={8} accessibilityRole="button" accessibilityLabel="Dismiss error">
         <Ionicons name="close" size={18} color={Colors.danger} />
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

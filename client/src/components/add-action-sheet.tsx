@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/bottom-sheet';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
@@ -47,7 +48,7 @@ interface AddOptionProps {
 
 function AddOption({ icon, title, subtitle, onPress }: AddOptionProps) {
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={title}
@@ -61,7 +62,7 @@ function AddOption({ icon, title, subtitle, onPress }: AddOptionProps) {
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-    </Pressable>
+    </PressableScale>
   );
 }
 

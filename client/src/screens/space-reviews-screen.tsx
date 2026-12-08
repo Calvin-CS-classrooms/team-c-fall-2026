@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
+import { PressableScale } from '@/components/pressable-scale';
 import { ReviewCard } from '@/components/review-card';
 import { StarRating } from '@/components/star-rating';
 import { Colors, NoiseLabels } from '@/constants/colors';
@@ -37,10 +38,10 @@ export function SpaceReviewsScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.section}>
-          <Pressable style={styles.backRow} onPress={() => goBack(router)} accessibilityRole="button">
+          <PressableScale style={styles.backRow} onPress={() => goBack(router)} accessibilityRole="button">
             <Ionicons name="chevron-back" size={18} color={Colors.maroon} />
             <Text style={styles.backText}>Back</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         <AppHeader title={space?.name ?? 'Space'} subtitle={building?.name ?? 'Reviews'} />
@@ -55,14 +56,14 @@ export function SpaceReviewsScreen() {
               <Text style={styles.summaryMeta}>
                 Now: {space.crowdRating}% full · {NoiseLabels[space.currentNoiseLevel]}
               </Text>
-              <Pressable
+              <PressableScale
                 style={styles.rateButton}
                 onPress={() => router.push({ pathname: '/ratings', params: { spaceId: String(space.id) } })}
                 accessibilityRole="button"
                 accessibilityLabel={`Rate ${space.name}`}>
                 <Ionicons name="star-outline" size={16} color={Colors.white} />
                 <Text style={styles.rateButtonText}>Rate this space</Text>
-              </Pressable>
+              </PressableScale>
             </View>
           </View>
         ) : null}

@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
 import { AppHeader } from '@/components/app-header';
 import { FavoriteSpotRow } from '@/components/favorite-spot-row';
+import { PressableScale } from '@/components/pressable-scale';
 import { ProfileCard } from '@/components/profile-card';
 import { RatingHistoryRow } from '@/components/rating-history-row';
 import { SettingToggleRow } from '@/components/setting-toggle-row';
@@ -138,7 +139,7 @@ export function ProfileScreen() {
           <View style={styles.card}>
             {favoriteBuildings.map(({ location, spaces: pinned }) => (
               <View key={location?.id ?? 'other'} style={styles.buildingGroup}>
-                <Pressable
+                <PressableScale
                   onPress={location ? () => router.push(`/location/${location.id}` as never) : undefined}
                   disabled={!location}
                   accessibilityRole={location ? 'button' : undefined}
@@ -146,7 +147,7 @@ export function ProfileScreen() {
                   <Ionicons name="business-outline" size={16} color={Colors.maroon} />
                   <Text style={styles.buildingName}>{location?.name ?? 'Other places'}</Text>
                   {location ? <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} /> : null}
-                </Pressable>
+                </PressableScale>
                 {pinned.map((space) => (
                   <FavoriteSpotRow key={space.id} name={space.name} onRemove={() => removeFavorite(space.id)} />
                 ))}

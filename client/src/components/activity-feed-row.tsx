@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, NoiseLabels } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { formatMinutesAgo } from '@/utils/format';
@@ -25,7 +26,7 @@ const NOISE_ICON: Record<ActivityFeedItem['noise'], keyof typeof Ionicons.glyphM
  */
 export function ActivityFeedRow({ item, onPress }: { item: ActivityFeedItem; onPress?: () => void }) {
   return (
-    <Pressable
+    <PressableScale
       style={styles.row}
       onPress={onPress}
       disabled={!onPress}
@@ -44,7 +45,7 @@ export function ActivityFeedRow({ item, onPress }: { item: ActivityFeedItem; onP
         </View>
       </View>
       {onPress ? <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} /> : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 

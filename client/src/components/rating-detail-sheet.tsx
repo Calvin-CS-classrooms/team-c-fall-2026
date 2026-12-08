@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/bottom-sheet';
+import { PressableScale } from '@/components/pressable-scale';
 import { ReviewCard } from '@/components/review-card';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -37,14 +38,14 @@ export function RatingDetailSheet({
         <View style={styles.body}>
           <Text style={styles.place}>{placeName}</Text>
           <ReviewCard rating={rating} author={author} minutesAgo={minutesAgo} />
-          <Pressable
+          <PressableScale
             style={styles.link}
             onPress={onSeeAllReviews}
             accessibilityRole="button"
             accessibilityLabel={`See all reviews for ${placeName}`}>
             <Text style={styles.linkText}>See all reviews for this space</Text>
             <Ionicons name="chevron-forward" size={16} color={Colors.maroon} />
-          </Pressable>
+          </PressableScale>
         </View>
       ) : null}
     </BottomSheet>

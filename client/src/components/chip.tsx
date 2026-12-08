@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
@@ -28,7 +29,7 @@ interface ChipProps {
  */
 export function Chip({ label, selected, onPress, icon, disabled }: ChipProps) {
   return (
-    <Pressable
+    <PressableScale
       disabled={disabled}
       onPress={onPress}
       // Style array: base chip style, plus conditional styles for the
@@ -43,7 +44,7 @@ export function Chip({ label, selected, onPress, icon, disabled }: ChipProps) {
         {icon ? <Ionicons name={icon} size={14} color={selected ? Colors.white : Colors.textSecondary} /> : null}
         <Text style={[styles.label, selected && styles.labelSelected]}>{label}</Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
