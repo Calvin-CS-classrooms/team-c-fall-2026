@@ -1,147 +1,178 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ActionButton } from '@/components/action-button';
 import { AppHeader } from '@/components/app-header';
 import { Chip } from '@/components/chip';
-import { DensityOverviewCard } from '@/components/density-overview-card';
-import { LocationCard } from '@/components/location-card';
+import { ExploreSpaceRow } from '@/components/explore-space-row';
 import { PressableScale } from '@/components/pressable-scale';
-import { confirmDeleteRating } from '@/components/rating-history-row';
-import { StarRating } from '@/components/star-rating';
+import { SearchBar } from '@/components/search-bar';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
 import { categories } from '@/data/categories';
-import { getLocationById } from '@/data/locations';
-import { getSpacesByLocationId } from '@/data/spaces';
-import { getUserById } from '@/data/users';
-import type { DensityLevel } from '@/types';
-import { summarizeBuilding } from '@/utils/buildings';
-import { formatMinutesAgo } from '@/utils/format';
-import { isOwnRating, ratingAuthorLabel } from '@/utils/ratings';
+import {
+  buildExploreGroups,
+  EXPLORE_SORTS,
+  NO_EXPLORE_FILTERS,
+  shortSpaceName,
+  spaceCountLabel,
+  type ExploreFilters,
+  type ExploreSort,
+} from '@/utils/explore';
 
-// Maps a crowd rating (0-100) to a density level.
-function densityForCrowd(crowd: number): DensityLevel {
-  if (crowd < 40) return 'quiet';
-  if (crowd < 75) return 'moderate';
-  return 'busy';
-}
+/** How often "Open now" re-checks the time. */
+const CLOCK_TICK_MS = 60 * 1000;
 
-// Stable "now" used to compute relative timestamps without calling the
-// impure Date.now() during render.
-const NOW = Date.now();
-
-// Computes the campus-wide density by averaging every space's crowd rating.
-function overallDensity(crowds: number[]): DensityLevel {
-  if (crowds.length === 0) return 'quiet';
-  const average = crowds.reduce((sum, value) => sum + value, 0) / crowds.length;
-  return densityForCrowd(average);
+/** "study" → "Study". */
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**
- * Explore screen: browse all campus locations. Contains category filter
- * chips (derived from the categories table), an overall campus density
- * card, a scrollable landmark directory, and a recent-ratings section.
- * Tapping a location opens its detail screen listing its spaces.
+ * Explore screen: find a space anywhere on campus.
  *
- * Uses useMemo to cache derived values between re-renders, recomputing only
- * when their dependencies change.
+ * Home shows what is happening now; Explore is for comparing spaces. Students
+ * search by name, narrow the list with filter chips (quiet, open now, or a
+ * category), pick a sort, and scan a compact list of spaces grouped by
+ * building. Tapping a space opens its reviews; tapping a building's name
+ * opens the building. Everything comes from the live app data.
  */
 export function ExploreScreen() {
   const router = useRouter();
-  const { ratings, locations, spaces, account, deleteRating } = useAppData();
-  const [category, setCategory] = useState<number>(categories[0]?.id ?? 1);
+  const { ratings, locations, spaces } = useAppData();
+  const [filters, setFilters] = useState<ExploreFilters>(NO_EXPLORE_FILTERS);
+  const [sort, setSort] = useState<ExploreSort>('least-busy');
+  // The time "Open now" checks against, moved forward every minute.
+  const [now, setNow] = useState(() => new Date());
 
-  // Locations that have at least one space in the currently selected category.
-  const filteredLocations = useMemo(
-    () =>
-      locations.filter((location) =>
-        getSpacesByLocationId(location.id).some((space) => space.categoryId === category),
-      ),
-    [category, locations],
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  const groups = useMemo(
+    () => buildExploreGroups(spaces, locations, ratings, filters, sort, now),
+    [spaces, locations, ratings, filters, sort, now],
   );
 
-  // The 3 most recent ratings for spaces in the currently selected category.
-  const recentRatings = useMemo(() => {
-    const spaceIds = new Set(
-      filteredLocations.flatMap((location) => getSpacesByLocationId(location.id).map((space) => space.id)),
-    );
-    return ratings
-      .filter((rating) => spaceIds.has(rating.spaceId))
-      .map((rating) => ({
-        rating,
-        minutesAgo: Math.floor((NOW - new Date(rating.createdAt).getTime()) / 60000),
-      }))
-      .sort((first, second) => new Date(second.rating.createdAt).getTime() - new Date(first.rating.createdAt).getTime())
-      .slice(0, 3);
-  }, [filteredLocations, ratings]);
-
-  // Per-category density breakdown for the overview card.
-  const breakdown = useMemo(
-    () =>
-      categories.map(({ id, name }) => {
-        const inCategory = spaces.filter((space) => space.categoryId === id);
-        const average =
-          inCategory.reduce((sum, space) => sum + space.crowdRating, 0) / Math.max(inCategory.length, 1);
-        return { category: name, density: densityForCrowd(average) };
-      }),
-    [spaces],
-  );
+  const update = (change: Partial<ExploreFilters>) => setFilters((current) => ({ ...current, ...change }));
+  const hasFilters =
+    filters.query.trim() !== '' || filters.categoryId !== null || filters.quiet || filters.openNow;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <AppHeader title="Explore Campus" subtitle="Find the right spot, right now" />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}>
+        <AppHeader title="Explore" subtitle="Every space on campus" />
 
         <View style={styles.section}>
-          <View style={styles.categoryRow}>
-            {categories.map((entry) => (
-              <Chip
-                key={entry.id}
-                label={entry.name}
-                selected={category === entry.id}
-                onPress={() => setCategory(entry.id)}
-              />
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <DensityOverviewCard
-            overallDensity={overallDensity(spaces.map((space) => space.crowdRating))}
-            breakdown={breakdown}
+          <SearchBar
+            value={filters.query}
+            onChangeText={(query) => update({ query })}
+            placeholder="Search spaces or buildings"
+            icon="search-outline"
+            returnKeyType="search"
           />
         </View>
 
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+          style={styles.chipScroll}>
+          <Chip
+            label="Quiet"
+            icon="volume-low-outline"
+            selected={filters.quiet}
+            onPress={() => update({ quiet: !filters.quiet })}
+          />
+          <Chip
+            label="Open now"
+            icon="time-outline"
+            selected={filters.openNow}
+            onPress={() => update({ openNow: !filters.openNow })}
+          />
+          {categories.map((category) => (
+            <Chip
+              key={category.id}
+              label={capitalize(category.name)}
+              selected={filters.categoryId === category.id}
+              // Tapping the selected category again shows every category.
+              onPress={() => update({ categoryId: filters.categoryId === category.id ? null : category.id })}
+            />
+          ))}
+        </ScrollView>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={[styles.chipRow, styles.sortRow]}
+          style={styles.chipScroll}>
+          <Text style={styles.sortLabel}>Sort</Text>
+          {EXPLORE_SORTS.map((option) => (
+            <Chip
+              key={option.key}
+              label={option.label}
+              selected={sort === option.key}
+              onPress={() => setSort(option.key)}
+            />
+          ))}
+        </ScrollView>
+
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Landmark Directory</Text>
-          {filteredLocations.length > 0 ? (
-            <View style={styles.landmarkList}>
-              {filteredLocations.map((location) => {
-                // Show the whole building's rating, not just its first space's.
-                const buildingSpaces = getSpacesByLocationId(location.id);
-                return (
-                  <LocationCard
-                    key={location.id}
-                    stats={summarizeBuilding(buildingSpaces)}
-                    name={location.name}
-                    subtitle={`${buildingSpaces.length} ${buildingSpaces.length === 1 ? 'space' : 'spaces'}`}
-                    image={location.image}
-                    width="100%"
-                    onPress={() => router.push(`/location/${location.id}` as never)}
-                  />
-                );
-              })}
-            </View>
+          <Text style={styles.count}>{spaceCountLabel(groups)}</Text>
+
+          {groups.length > 0 ? (
+            groups.map((group) => (
+              <View key={group.location?.id ?? 'other'} style={styles.group}>
+                {group.location ? (
+                  <PressableScale
+                    style={styles.groupHeader}
+                    scaleTo={0.98}
+                    onPress={() => router.push(`/location/${group.location!.id}` as never)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${group.location.name}`}>
+                    {/* The building's photo, shown once for all its spaces. */}
+                    <Image source={group.location.image} style={styles.groupImage} contentFit="cover" />
+                    <Text style={styles.groupTitle}>{group.location.name}</Text>
+                    <Ionicons name="chevron-forward" size={14} color={Colors.textMuted} />
+                  </PressableScale>
+                ) : (
+                  <Text style={[styles.groupTitle, styles.groupHeader]}>Other spaces</Text>
+                )}
+                <View style={styles.groupCard}>
+                  {group.rows.map((row, index) => (
+                    <Fragment key={row.space.id}>
+                      {index > 0 ? <View style={styles.divider} /> : null}
+                      <ExploreSpaceRow
+                        space={row.space}
+                        summary={row.summary}
+                        // The building is the heading, so don't repeat it in each row.
+                        displayName={shortSpaceName(row.space.name, group.location?.name)}
+                        onPress={() => router.push(`/space/${row.space.id}` as never)}
+                      />
+                    </Fragment>
+                  ))}
+                </View>
+              </View>
+            ))
           ) : (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyTitle}>No locations in this category</Text>
-              <Text style={styles.emptySubtitle}>Try another category.</Text>
+              <Text style={styles.emptyTitle}>No spaces match</Text>
+              <Text style={styles.emptySubtitle}>Try another search or fewer filters.</Text>
+              {hasFilters ? (
+                <ActionButton label="Clear filters" variant="outline" onPress={() => setFilters(NO_EXPLORE_FILTERS)} />
+              ) : null}
             </View>
           )}
+
           <PressableScale style={styles.suggestCard} onPress={() => router.push('/suggestions')} accessibilityRole="button">
             <Ionicons name="add-circle-outline" size={22} color={Colors.maroon} />
             <View style={styles.suggestCopy}>
@@ -150,46 +181,6 @@ export function ExploreScreen() {
             </View>
             <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
           </PressableScale>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Recent Ratings</Text>
-          {recentRatings.length > 0 ? (
-            <View style={styles.ratingList}>
-              {recentRatings.map(({ rating, minutesAgo }) => {
-                const space = spaces.find((s) => s.id === rating.spaceId);
-                const location = space ? getLocationById(space.locationId) : undefined;
-                const name = location?.name ?? `Space ${rating.spaceId}`;
-                return (
-                  <View key={rating.id} style={styles.ratingCard}>
-                    <View style={styles.ratingHeader}>
-                      <Text style={styles.ratingLocation}>{name}</Text>
-                      <Text style={styles.ratingTime}>{formatMinutesAgo(minutesAgo)}</Text>
-                      {isOwnRating(rating, account?.id) ? (
-                        <PressableScale
-                          onPress={() => confirmDeleteRating(rating, name, () => deleteRating(rating.id))}
-                          hitSlop={8}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Delete your rating for ${name}`}>
-                          <Ionicons name="trash-outline" size={16} color={Colors.danger} />
-                        </PressableScale>
-                      ) : null}
-                    </View>
-                    <Text style={styles.ratingAuthor}>
-                      by {ratingAuthorLabel(rating, { currentUserId: account?.id, findUser: getUserById })}
-                    </Text>
-                    <StarRating value={rating.numStars} readOnly size={15} />
-                    {rating.description ? <Text style={styles.ratingComment}>{rating.description}</Text> : null}
-                    <Text style={styles.ratingMeta}>{rating.crowdRating}% busy</Text>
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptySubtitle}>No ratings for this category yet.</Text>
-            </View>
-          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -206,54 +197,63 @@ const styles = StyleSheet.create({
   },
   section: {
     paddingHorizontal: 20,
-    marginTop: 18,
-    gap: 12,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontFamily: Typography.bold,
-    fontSize: 16,
-    color: Colors.textPrimary,
-  },
-  landmarkList: {
-    gap: 14,
-  },
-  ratingList: {
+    marginTop: 14,
     gap: 10,
   },
-  ratingCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 14,
-    gap: 7,
+  chipScroll: {
+    marginTop: 12,
+    flexGrow: 0,
   },
-  ratingHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  chipRow: {
+    paddingHorizontal: 20,
     gap: 8,
   },
-  ratingLocation: {
-    flex: 1,
+  count: {
     fontFamily: Typography.bold,
     fontSize: 14,
     color: Colors.textPrimary,
   },
-  ratingTime: {
+  sortLabel: {
     fontFamily: Typography.medium,
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  ratingAuthor: {
-    fontFamily: Typography.semiBold,
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.textSecondary,
+  },
+  sortRow: {
+    alignItems: 'center',
+  },
+  group: {
+    gap: 6,
+    marginBottom: 8,
+  },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  groupImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: Colors.surfaceAlt,
+  },
+  groupTitle: {
+    fontFamily: Typography.bold,
+    fontSize: 15,
+    color: Colors.textPrimary,
+  },
+  groupCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    overflow: 'hidden',
+    backgroundColor: Colors.surface,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: Colors.border,
+    marginLeft: 14,
   },
   suggestCard: {
     flexDirection: 'row',
@@ -280,16 +280,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
   },
-  ratingComment: {
-    fontFamily: Typography.medium,
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  ratingMeta: {
-    fontFamily: Typography.medium,
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
   emptyState: {
     backgroundColor: Colors.surface,
     borderRadius: 16,
@@ -297,7 +287,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     padding: 20,
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
   },
   emptyTitle: {
     fontFamily: Typography.bold,
