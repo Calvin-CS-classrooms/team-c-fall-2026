@@ -1,110 +1,106 @@
-import { getAmenityById } from '@/data/amenities';
-import type { SpaceAmenity } from '@/types';
+// What each space offers, shown as "What's here" tags on the building page.
+//
+// Keyed by space name, not id: the app swaps the bundled spaces for the
+// server's at startup, and the server's ids are different, so an id-keyed list
+// would show one space's tags on another (e.g. gym tags on the Business
+// Building). Names match both the bundled spaces and the Supabase spaces table.
+// Every name used here is listed in amenities.ts. Wi-Fi and outlets are
+// campus-wide, so no space lists them.
 
-// Mock space-amenity join data (mirrors the spaceAmenities table).
-// Maps each space to the amenities it offers, using ids from amenities.ts.
-// Wi-Fi and outlets are campus-wide, so they are not listed per space.
-
-export const spaceAmenities: SpaceAmenity[] = [
+const AMENITIES_BY_SPACE: Record<string, string[]> = {
   // Hekman Library, bottom to top
-  // Basement (space 2)
-  { spaceId: 2, amenityId: 31 }, // Individual Desks with Monitors
-  { spaceId: 2, amenityId: 32 }, // Gaming PCs
-  { spaceId: 2, amenityId: 33 }, // Gaming Room
-  { spaceId: 2, amenityId: 34 }, // CIT Department
-  { spaceId: 2, amenityId: 8 }, // Printer
-  { spaceId: 2, amenityId: 35 }, // Group Tables
-  // Student Commons (space 1)
-  { spaceId: 1, amenityId: 5 }, // Group Friendly
-  { spaceId: 1, amenityId: 36 }, // Vending Machines
-  { spaceId: 1, amenityId: 37 }, // Peet's Coffee
-  { spaceId: 1, amenityId: 38 }, // CIT Help Desk
-  { spaceId: 1, amenityId: 8 }, // Printer
-  { spaceId: 1, amenityId: 35 }, // Group Tables
-  { spaceId: 1, amenityId: 39 }, // Whiteboards
-  { spaceId: 1, amenityId: 40 }, // Student Success
-  { spaceId: 1, amenityId: 41 }, // Intercultural Student Office (CISD)
-  { spaceId: 1, amenityId: 42 }, // Service-Learning Office
-  { spaceId: 1, amenityId: 43 }, // Sexuality Series Office
-  { spaceId: 1, amenityId: 44 }, // Tutoring Room
-  { spaceId: 1, amenityId: 45 }, // Student Engagement Office
-  { spaceId: 1, amenityId: 46 }, // Commons Square
-  { spaceId: 1, amenityId: 47 }, // Honors Office
-  // 3rd Floor (space 3)
-  { spaceId: 3, amenityId: 28 }, // Reservable Individual Study Rooms
-  { spaceId: 3, amenityId: 29 }, // Fireplace
-  { spaceId: 3, amenityId: 30 }, // Open Social Area
-  { spaceId: 3, amenityId: 48 }, // Rhetoric Center
-  { spaceId: 3, amenityId: 49 }, // Library Help Desk
-  { spaceId: 3, amenityId: 8 }, // Printer
-  { spaceId: 3, amenityId: 5 }, // Group Friendly
-  { spaceId: 3, amenityId: 50 }, // Career Center
-  { spaceId: 3, amenityId: 51 }, // Campus Ministries
-  { spaceId: 3, amenityId: 35 }, // Group Tables
-  // 4th Floor (space 4)
-  { spaceId: 4, amenityId: 52 }, // PhD Seminary Office
-  { spaceId: 4, amenityId: 53 }, // H. Henry Meeter Center
-  { spaceId: 4, amenityId: 54 }, // Seminary Carrels
-  { spaceId: 4, amenityId: 35 }, // Group Tables
-  { spaceId: 4, amenityId: 55 }, // Study Carrels
-  { spaceId: 4, amenityId: 39 }, // Whiteboards
-  // 5th Floor (space 21)
-  { spaceId: 21, amenityId: 35 }, // Group Tables
-  { spaceId: 21, amenityId: 55 }, // Study Carrels
-  { spaceId: 21, amenityId: 39 }, // Whiteboards
-  // Commons Dining Hall (spaces 5-6)
-  { spaceId: 5, amenityId: 3 }, // Seating
-  { spaceId: 5, amenityId: 7 }, // Food Nearby
-  { spaceId: 6, amenityId: 3 }, // Seating
-  { spaceId: 6, amenityId: 7 }, // Food Nearby
-  // Business Building (spaces 7-8)
-  { spaceId: 7, amenityId: 3 }, // Seating
-  { spaceId: 7, amenityId: 6 }, // Natural Light
-  { spaceId: 7, amenityId: 20 }, // Window Seating
-  { spaceId: 8, amenityId: 4 }, // Quiet
-  { spaceId: 8, amenityId: 19 }, // Study Rooms
-  // North Hall (spaces 9-10)
-  { spaceId: 9, amenityId: 4 }, // Quiet
-  { spaceId: 10, amenityId: 6 }, // Natural Light
-  { spaceId: 10, amenityId: 20 }, // Window Seating
-  // Spoelhof Fieldhouse (spaces 11-12)
-  { spaceId: 11, amenityId: 3 }, // Seating
-  { spaceId: 11, amenityId: 6 }, // Natural Light
-  { spaceId: 12, amenityId: 3 }, // Seating
-  // DeVries Greenhouse (spaces 13-14)
-  { spaceId: 13, amenityId: 3 }, // Seating
-  { spaceId: 13, amenityId: 24 }, // Plants
-  { spaceId: 14, amenityId: 3 }, // Seating
-  { spaceId: 14, amenityId: 6 }, // Natural Light
-  { spaceId: 14, amenityId: 24 }, // Plants
-  // CFAC Practice Lounges (spaces 15-16)
-  { spaceId: 15, amenityId: 25 }, // Practice Nooks
-  { spaceId: 16, amenityId: 26 }, // Acoustic Spaces
-  // Morren Fitness (spaces 17-19)
-  { spaceId: 17, amenityId: 13 }, // Free Weights
-  { spaceId: 17, amenityId: 14 }, // Cardio Machines
-  { spaceId: 17, amenityId: 16 }, // Locker Rooms
-  { spaceId: 18, amenityId: 13 }, // Free Weights
-  { spaceId: 18, amenityId: 14 }, // Cardio Machines
-  { spaceId: 18, amenityId: 16 }, // Locker Rooms
-  { spaceId: 19, amenityId: 23 }, // Walking Space
-  // Peet's Coffee (space 20)
-  { spaceId: 20, amenityId: 3 }, // Seating
-  { spaceId: 20, amenityId: 17 }, // Espresso Bar
-  { spaceId: 20, amenityId: 18 }, // Mobile Order
-];
+  'Hekman Library Basement': [
+    'Individual Desks with Monitors',
+    'Gaming PCs',
+    'Gaming Room',
+    'CIT Department',
+    'Printer',
+    'Group Tables',
+  ],
+  'Hekman Basement Lounge': ['Seating', 'Group Tables'],
+  'Hekman Library Student Commons': [
+    'Group Friendly',
+    'Vending Machines',
+    "Peet's Coffee",
+    'CIT Help Desk',
+    'Printer',
+    'Group Tables',
+    'Whiteboards',
+    'Student Success',
+    'Intercultural Student Office (CISD)',
+    'Service-Learning Office',
+    'Sexuality Series Office',
+    'Tutoring Room',
+    'Student Engagement Office',
+    'Commons Square',
+    'Honors Office',
+  ],
+  'Hekman Commons Seating': ['Seating', "Peet's Coffee", 'Group Friendly'],
+  'Hekman Library 3rd Floor': [
+    'Reservable Individual Study Rooms',
+    'Fireplace',
+    'Open Social Area',
+    'Rhetoric Center',
+    'Library Help Desk',
+    'Printer',
+    'Group Friendly',
+    'Career Center',
+    'Campus Ministries',
+    'Group Tables',
+  ],
+  'Hekman Library 4th Floor': [
+    'PhD Seminary Office',
+    'H. Henry Meeter Center',
+    'Seminary Carrels',
+    'Group Tables',
+    'Study Carrels',
+    'Whiteboards',
+  ],
+  'Hekman Library 5th Floor': ['Group Tables', 'Study Carrels', 'Whiteboards'],
 
-export function getAmenitiesBySpaceId(spaceId: number): SpaceAmenity[] {
-  return spaceAmenities.filter((entry) => entry.spaceId === spaceId);
-}
+  // Commons Dining Hall
+  'Commons Main Floor': ['Dining Hall', 'Seating', 'Group Tables', 'Vegetarian'],
+  'Commons Grille Side': ['Dining Hall', 'Seating', 'Group Tables'],
 
-export function getSpaceIdsByAmenityId(amenityId: number): SpaceAmenity[] {
-  return spaceAmenities.filter((entry) => entry.amenityId === amenityId);
-}
+  // Business Building
+  'Business Commons': ['Seating', 'Individual Seating', 'Window Seating', 'Natural Light'],
+  'Business Quiet Rooms': ['Quiet', 'Study Rooms', 'Group Friendly'],
 
-/** Names of the amenities a space offers, in data order (e.g. ['Fireplace', 'Whiteboards']). */
-export function getAmenityNamesBySpaceId(spaceId: number): string[] {
-  return getAmenitiesBySpaceId(spaceId)
-    .map((entry) => getAmenityById(entry.amenityId)?.name)
-    .filter((name): name is string => Boolean(name));
+  // North Hall
+  'North Classroom Wing': ['Quiet', 'Seating'],
+  'North Window Study': ['Individual Seating', 'Window Seating', 'Natural Light'],
+  'North Hall 2nd Floor Offices': ['Faculty Offices', 'Quiet'],
+  CUBE: ['Seating', 'Group Tables', 'Group Friendly'],
+
+  // Spoelhof Fieldhouse Complex
+  'Spoelhof Main Atrium': ['Seating', 'Natural Light', 'Group Friendly'],
+  'Spoelhof Upper Walkway': ['Seating', 'Individual Seating'],
+
+  // DeVries Greenhouse Lounge
+  'Greenhouse Lounge': ['Lounge Seating', 'Plants', 'Quiet'],
+  'Greenhouse Atrium Walkway': ['Seating', 'Natural Light', 'Plants'],
+
+  // Covenant Fine Arts Center
+  'CFAC Practice Lounges': ['Practice Nooks', 'Study Carrels'],
+  'CFAC Piano Alcove': ['Pianos', 'Acoustic Spaces'],
+  'CFAC Practice Rooms': ['Practice Rooms', 'Pianos', 'Acoustic Spaces'],
+
+  // Hiemenga Hall
+  'Hiemenga Printer Study Area': ['Printer', 'Group Tables', 'Seating'],
+
+  // Morren Fitness Center
+  'Morren Main Gym': ['Cardio Machines', 'Locker Rooms'],
+  'Morren Weight Room': ['Free Weights', 'Strength Machines', 'Locker Rooms'],
+  'Morren Track': ['Running Track'],
+
+  // Peet's Coffee
+  "Peet's Seating": ['Espresso Bar', 'Lounge Seating', 'Mobile Order'],
+};
+
+/** The spaces that have tags, by name. */
+export const spacesWithAmenities = Object.keys(AMENITIES_BY_SPACE);
+
+/** Names of what a space offers (e.g. ['Fireplace', 'Whiteboards']); empty if none are listed. */
+export function getAmenityNamesForSpace(spaceName: string): string[] {
+  return AMENITIES_BY_SPACE[spaceName] ?? [];
 }

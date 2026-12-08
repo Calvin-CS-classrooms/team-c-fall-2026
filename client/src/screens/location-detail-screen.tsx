@@ -15,7 +15,7 @@ import { useAppData } from '@/context/app-context';
 import { categories } from '@/data/categories';
 import { getFloorById } from '@/data/floors';
 import { getLocationById } from '@/data/locations';
-import { getAmenityNamesBySpaceId } from '@/data/space-amenities';
+import { getAmenityNamesForSpace } from '@/data/space-amenities';
 import { useNow } from '@/hooks/use-now';
 import { openStatus, weekSchedule } from '@/utils/hours';
 import { goBack } from '@/utils/navigation';
@@ -55,6 +55,19 @@ export function LocationDetailScreen() {
           </PressableScale>
         </View>
 
+        {/* The building's name right under Back, then its rating and description, then its photo. */}
+        <AppHeader title={location?.name ?? 'Location'} subtitle="Spaces in this location" padTopInset={false} />
+
+        <View style={styles.summarySection}>
+          {location ? (
+            <View style={styles.summaryRow} testID="building-rating">
+              <StarRating value={buildingSummary.average} readOnly size={18} />
+              <Text style={styles.summaryText}>{summaryLabel(buildingSummary)}</Text>
+            </View>
+          ) : null}
+          {location ? <Text style={styles.description}>{location.description}</Text> : null}
+        </View>
+
         {/* The building's photo, shown once here instead of on every space card. */}
         {location?.image ? (
           <View style={styles.section}>
@@ -66,18 +79,6 @@ export function LocationDetailScreen() {
             />
           </View>
         ) : null}
-
-        <AppHeader title={location?.name ?? 'Location'} subtitle="Spaces in this location" />
-
-        <View style={styles.section}>
-          {location ? (
-            <View style={styles.summaryRow} testID="building-rating">
-              <StarRating value={buildingSummary.average} readOnly size={18} />
-              <Text style={styles.summaryText}>{summaryLabel(buildingSummary)}</Text>
-            </View>
-          ) : null}
-          {location ? <Text style={styles.description}>{location.description}</Text> : null}
-        </View>
 
         {schedule.length > 0 ? (
           <View style={styles.section}>
@@ -114,7 +115,7 @@ export function LocationDetailScreen() {
                     name={space.name}
                     categoryName={categoryName}
                     floorName={floor?.name ?? 'Floor'}
-                    amenities={getAmenityNamesBySpaceId(space.id)}
+                    amenities={getAmenityNamesForSpace(space.name)}
                     isFavorite={isFavorite(space.id)}
                     onToggleFavorite={() => toggleFavorite(space)}
                     onRate={() => router.push({ pathname: '/ratings', params: { spaceId: String(space.id) } })}
@@ -147,6 +148,11 @@ const styles = StyleSheet.create({
   section: {
     paddingHorizontal: 20,
     marginTop: 18,
+    gap: 12,
+  },
+  // Sits right under the header, which already ends with bottom padding.
+  summarySection: {
+    paddingHorizontal: 20,
     gap: 12,
   },
   backRow: {

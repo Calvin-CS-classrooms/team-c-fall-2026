@@ -27,10 +27,10 @@ interface LandmarkCardProps {
 
 /**
  * A card for one space on a building's detail page. Shows the space's name,
- * category, floor, description, crowd rating, noise level, and what it offers.
+ * category, floor, description, crowd rating and noise level.
  * There is no image: the building's photo is shown once at the top of the page.
- * Its overall rating shows at the top. An expandable section reveals more
- * details (floor and current noise). A bookmark button toggles the favorite state.
+ * Its overall rating shows at the top. "More about this place" reveals what
+ * the space offers, its floor and its current noise. A bookmark button toggles the favorite state.
  *
  * @param space - The space to display.
  * @param name - The space's name.
@@ -95,17 +95,6 @@ export function LandmarkCard({
           <Chip label={`Noise: ${NoiseLabels[space.currentNoiseLevel]}`} />
         </View>
 
-        {amenities.length > 0 ? (
-          <View style={styles.amenities}>
-            <Text style={styles.detailHeading}>What&apos;s here</Text>
-            <View style={styles.tagRow}>
-              {amenities.map((amenity) => (
-                <Chip key={amenity} label={amenity} />
-              ))}
-            </View>
-          </View>
-        ) : null}
-
         <PressableScale
           style={styles.rateButton}
           onPress={onRate}
@@ -138,7 +127,16 @@ export function LandmarkCard({
 
         {expanded ? (
           <View style={styles.detailsWrap}>
-            <Text style={styles.detailDescription}>{space.description}</Text>
+            {amenities.length > 0 ? (
+              <View style={styles.amenities}>
+                <Text style={styles.detailHeading}>What&apos;s here</Text>
+                <View style={styles.tagRow}>
+                  {amenities.map((amenity) => (
+                    <Chip key={amenity} label={amenity} />
+                  ))}
+                </View>
+              </View>
+            ) : null}
             <Text style={styles.detailHeading}>Floor</Text>
             <Text style={styles.detailText}>{floorName}</Text>
             <Text style={styles.detailHeading}>Current noise</Text>
@@ -249,11 +247,6 @@ const styles = StyleSheet.create({
     fontFamily: Typography.semiBold,
     fontSize: 12,
     color: Colors.textPrimary,
-  },
-  detailDescription: {
-    fontFamily: Typography.medium,
-    fontSize: 12,
-    color: Colors.textSecondary,
   },
   detailHeading: {
     fontFamily: Typography.semiBold,

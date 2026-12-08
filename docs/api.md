@@ -132,11 +132,12 @@ Example rating:
   "isAnonymous": false,
   "title": "Empty quiet floor",
   "visitedAt": "2026-11-12T20:28:43.651Z",
+  "editedAt": null,
   "authorName": "Emma K."
 }
 ```
 
-`title` is an optional headline (up to 60 characters) shown in the live feed; `null` when the student left it blank. `visitedAt` is the time the rating describes: the same as `createdAt` for a rating about now, or earlier the same day. Older ratings may have `visitedAt: null`, which means the same as `createdAt`. A space's live crowd and noise come from the rating with the latest `visitedAt`.
+`title` is an optional headline (up to 60 characters) shown in the live feed; `null` when the student left it blank. `visitedAt` is the time the rating describes: the same as `createdAt` for a rating about now, or earlier the same day. Older ratings may have `visitedAt: null`, which means the same as `createdAt`. `editedAt` is when the author last edited the rating, or `null` if they never did; the app shows "Edited" when it is set. A space's live crowd and noise come from the rating with the latest `visitedAt`.
 
 `userId` is `null` when the author has deleted their account. `isAnonymous: true` means the app hides the author's name. `authorName` is the author's first name and last initial, added by the server to `GET /ratings` and `GET /ratings/space/:spaceId`; it is `null` for anonymous ratings and deleted accounts. Emails are never included.
 
@@ -145,7 +146,7 @@ Example rating:
 | Endpoint | Body | Returns |
 |---|---|---|
 | `POST /ratings` | `{ "spaceId", "numStars", "crowdRating", "perceivedNoise", "description"?, "isAnonymous"?, "title"?, "visitedAt"? }` | `201` with the saved rating (including its new `id` and `createdAt`) |
-| `PATCH /ratings/:id` | `{ "isAnonymous": true }` | The updated rating. Your own ratings only (`403` otherwise) |
+| `PATCH /ratings/:id` | Any of `numStars`, `crowdRating`, `perceivedNoise`, `description`, `title`, `visitedAt`, `isAnonymous`, e.g. `{ "numStars": 3, "title": "Got busy" }` | The updated rating. Your own ratings only (`403` otherwise) |
 | `DELETE /ratings/:id` | none | `204`. Your own ratings only (`403` otherwise, `404` if it doesn't exist) |
 
 All three need a login. The rating's `userId` is the logged-in student; a `userId` in the body is ignored.
@@ -168,6 +169,13 @@ The following rules are enforced:
 - `isAnonymous`, when provided, must be a boolean.
 - `title`, when provided, must be a string of at most 60 characters. It is trimmed, and a blank title is saved as `null`.
 - `visitedAt`, when provided, must be an ISO date-time no more than 2 minutes in the future and no more than 24 hours ago. When it is left out, it is set to `createdAt`.
+
+`PATCH /ratings/:id` checks each field it is sent by the same rules, and also:
+
+- At least one of those fields must be sent. `spaceId` can't change (`400`): delete the rating and rate the other space instead.
+- `title`, `description` and `visitedAt` may be `null`: `null` clears the title or tip, and a `null` `visitedAt` resets the visit to `createdAt`.
+- A new `visitedAt` must be no later than `createdAt` and no more than 24 hours before it. The visit time can only change while the rating is less than 24 hours old; after that, sending its current value is fine but a different one gives `400`.
+- Changing anything other than `isAnonymous` sets `editedAt` to now.
 
 Invalid path parameters are also rejected before reaching the service or database layer.
 

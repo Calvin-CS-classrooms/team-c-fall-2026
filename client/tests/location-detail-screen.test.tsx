@@ -83,8 +83,19 @@ describe('LocationDetailScreen', () => {
     }
   });
 
-  it("shows each space's amenities on its card", () => {
-    const text = screenText(renderScreen());
+  it("keeps each space's amenities under More about this place", () => {
+    const view = renderScreen();
+    expect(screenText(view)).not.toContain("What's here");
+
+    for (const level of ['3rd Floor', '4th Floor']) {
+      const toggle = view.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === `View details for Hekman Library ${level}` &&
+          typeof node.props.onPress === 'function',
+      )[0];
+      act(() => toggle.props.onPress());
+    }
+    const text = screenText(view);
 
     expect(text).toContain("What's here");
     expect(text).toContain('Reservable Individual Study Rooms');

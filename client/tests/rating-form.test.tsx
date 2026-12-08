@@ -6,9 +6,9 @@ import { RatingForm } from '@/components/rating-form';
 import { AppProvider } from '@/context/app-context';
 import { getLocationById } from '@/data/locations';
 import { spaces } from '@/data/spaces';
-import type { NewRatingInput } from '@/types';
+import type { NewRatingInput, Rating } from '@/types';
 
-function renderForm(props: { initialSpaceId?: number; defaultAnonymous?: boolean } = {}) {
+function renderForm(props: { initialSpaceId?: number; defaultAnonymous?: boolean; editing?: Rating } = {}) {
   const onSubmit = jest.fn<void, [NewRatingInput]>();
   let renderer!: ReactTestRenderer;
   act(() => {
@@ -183,6 +183,82 @@ describe('RatingForm anonymity', () => {
       expect(onSubmit).not.toHaveBeenCalled();
       const text = renderer.root.findAll((node) => typeof node.props.children === 'string').map((node) => node.props.children);
       expect(text.some((line: string) => line.includes("hasn't happened yet today"))).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('RatingForm editing', () => {
+  // Posted at 2:00 PM about 11:30 AM.
+  const posted: Rating = {
+    id: 7,
+    userId: 1,
+    spaceId: 3,
+    createdAt: new Date(2026, 11, 7, 14, 0).toISOString(),
+    visitedAt: new Date(2026, 11, 7, 11, 30).toISOString(),
+    numStars: 2,
+    crowdRating: 85,
+    perceivedNoise: 'loud',
+    description: 'Packed',
+    numUpvotes: 0,
+    isAnonymous: true,
+    title: 'Finals rush',
+  };
+
+  function textOf(renderer: ReactTestRenderer) {
+    return renderer.root
+      .findAll((node) => typeof node.props.children === 'string')
+      .map((node) => node.props.children as string);
+  }
+
+  it("starts with the rating's values and keeps them after saving", () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 7, 16, 0) });
+    try {
+      const { renderer, onSubmit } = renderForm({ editing: posted });
+      press(renderer, 'Submit rating');
+
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spaceId: 3,
+          numStars: 2,
+          crowdRating: 85,
+          perceivedNoise: 'loud',
+          description: 'Packed',
+          isAnonymous: true,
+          title: 'Finals rush',
+          visitedAt: posted.visitedAt,
+        }),
+      );
+      expect(renderer.root.findByProps({ accessibilityLabel: 'Rating title' }).props.value).toBe('Finals rush');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("won't move the visit after the time it was posted", () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 7, 18, 0) });
+    try {
+      const { renderer, onSubmit } = renderForm({ editing: posted });
+      press(renderer, '3');
+      press(renderer, 'PM');
+      press(renderer, 'Submit rating');
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(textOf(renderer).some((line) => line.includes('after you posted this rating at 2:00 PM'))).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('locks the visit time the day after posting', () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 8, 9, 0) });
+    try {
+      const { renderer, onSubmit } = renderForm({ editing: posted });
+
+      expect(renderer.root.findAll((node) => node.props.accessibilityLabel === 'Earlier')).toHaveLength(0);
+      press(renderer, 'Submit rating');
+      expect(onSubmit.mock.calls[0][0].visitedAt).toBeUndefined();
     } finally {
       jest.useRealTimers();
     }

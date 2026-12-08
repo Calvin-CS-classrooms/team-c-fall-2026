@@ -49,6 +49,7 @@ export function buildActivityFeed(ratings: Rating[], { spaces, locations, now, l
         locationId: String(space.locationId),
         locationName: building ? `${space.name} · ${building.name}` : space.name,
         ...(rating.title?.trim() ? { title: rating.title.trim() } : {}),
+        ...(rating.editedAt ? { edited: true } : {}),
         message: feedMessage(rating),
         noise: rating.perceivedNoise,
         minutesAgo: Math.max(0, Math.floor((now - new Date(rating.createdAt).getTime()) / 60000)),

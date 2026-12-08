@@ -48,6 +48,7 @@ export function ActivityFeedRow({ item, onPress }: { item: ActivityFeedItem; onP
           <Text style={styles.meta}>{NoiseLabels[item.noise]}</Text>
           {item.waitMinutes ? <Text style={styles.meta}>· {item.waitMinutes} min wait</Text> : null}
           <Text style={styles.meta}>· {formatMinutesAgo(item.minutesAgo)}</Text>
+          {item.edited ? <Text style={styles.meta}>· Edited</Text> : null}
         </View>
       </View>
       {onPress ? <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} /> : null}

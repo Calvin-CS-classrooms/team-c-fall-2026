@@ -11,13 +11,17 @@ import { Colors, NoiseLabels } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
 import { getLocationById } from '@/data/locations';
-import type { NewRatingInput, NoiseLevel } from '@/types';
+import type { NewRatingInput, NoiseLevel, Rating } from '@/types';
+import { shortSpaceName } from '@/utils/explore';
+import { canChangeVisitTime } from '@/utils/rating-edit';
 import {
   clockTimeFrom,
   dateFromClockTime,
   formatClockTime,
+  isEarlierVisit,
   MAX_TITLE_LENGTH,
   MINUTE_STEP,
+  ratingTime,
   type ClockTime,
 } from '@/utils/rating-time';
 
@@ -31,6 +35,12 @@ interface RatingFormProps {
   defaultAnonymous?: boolean;
   onSubmit: (input: NewRatingInput) => void;
   submitLabel?: string;
+  /**
+   * One of your ratings to edit. The form starts with its values, the space
+   * is shown but can't change, and the visit time is picked on the day it was
+   * posted (and locked once that day has passed).
+   */
+  editing?: Rating;
 }
 
 /**
@@ -44,28 +54,39 @@ interface RatingFormProps {
  * @param initialSpaceId - Space preselected when the form opens.
  * @param onSubmit - Called with the completed rating when submitted.
  * @param submitLabel - Text for the submit button.
+ * @param editing - A rating to edit instead of posting a new one.
  */
 export function RatingForm({
   initialSpaceId,
   defaultAnonymous,
   onSubmit,
   submitLabel = 'Submit Rating',
+  editing,
 }: RatingFormProps) {
   const { spaces, settings } = useAppData();
   // Whether this rating hides the author. Starts from Anonymous Mode but can be
   // changed for each rating.
-  const [anonymous, setAnonymous] = useState(defaultAnonymous ?? settings.anonymousMode);
-  const [spaceId, setSpaceId] = useState(initialSpaceId ?? spaces[0].id);
+  const [anonymous, setAnonymous] = useState(
+    editing ? Boolean(editing.isAnonymous) : (defaultAnonymous ?? settings.anonymousMode),
+  );
+  const [spaceId, setSpaceId] = useState(editing?.spaceId ?? initialSpaceId ?? spaces[0].id);
   // Which picker list is open, if any. Only one is open at a time.
   const [openPicker, setOpenPicker] = useState<'building' | 'space' | null>(null);
-  const [capacity, setCapacity] = useState(50);
-  const [noise, setNoise] = useState<NoiseLevel>('lowBuzz');
-  const [stars, setStars] = useState(4);
-  const [comment, setComment] = useState('');
-  const [title, setTitle] = useState('');
-  // Null means "now"; otherwise the hour and minute picked for earlier today.
-  const [visitTime, setVisitTime] = useState<ClockTime | null>(null);
+  const [capacity, setCapacity] = useState(editing?.crowdRating ?? 50);
+  const [noise, setNoise] = useState<NoiseLevel>(editing?.perceivedNoise ?? 'lowBuzz');
+  const [stars, setStars] = useState(editing?.numStars ?? 4);
+  const [comment, setComment] = useState(editing?.description ?? '');
+  const [title, setTitle] = useState(editing?.title ?? '');
+  // Null means "now" (or, when editing, the time it was posted); otherwise the
+  // hour and minute picked for earlier that day.
+  const [visitTime, setVisitTime] = useState<ClockTime | null>(() =>
+    editing && isEarlierVisit(editing) ? clockTimeFrom(new Date(ratingTime(editing))) : null,
+  );
   const [timeError, setTimeError] = useState<string | null>(null);
+  // An edit can only move the visit time on the day the rating was posted.
+  const [timeEditable] = useState(() => !editing || canChangeVisitTime(editing, new Date()));
+  // When editing, the picked time is on the posting day and can't be after posting.
+  const postedAt = editing ? new Date(editing.createdAt) : null;
 
   // Resolve the selected space object; falls back to the first space if the
   // stored id no longer matches (e.g. data changed).
@@ -95,14 +116,21 @@ export function RatingForm({
   // (comment) so it's ready for the next entry.
   const chooseVisitTime = (change: Partial<ClockTime>) => {
     setTimeError(null);
-    setVisitTime((current) => ({ ...(current ?? clockTimeFrom(new Date())), ...change }));
+    setVisitTime((current) => ({
+      ...(current ?? clockTimeFrom(new Date())),
+      ...change,
+    }));
   };
 
   const handleSubmit = () => {
-    const now = new Date();
-    const visitedAt = visitTime ? dateFromClockTime(visitTime, now) : null;
-    if (visitedAt && visitedAt.getTime() > now.getTime()) {
-      setTimeError(`${formatClockTime(visitedAt)} hasn't happened yet today. Pick an earlier time, or Now.`);
+    const latest = postedAt ?? new Date();
+    const visitedAt = visitTime && timeEditable ? dateFromClockTime(visitTime, latest) : null;
+    if (visitedAt && visitedAt.getTime() > latest.getTime()) {
+      setTimeError(
+        postedAt
+          ? `${formatClockTime(visitedAt)} is after you posted this rating at ${formatClockTime(postedAt)}. Pick an earlier time.`
+          : `${formatClockTime(visitedAt)} hasn't happened yet today. Pick an earlier time, or Now.`,
+      );
       return;
     }
     onSubmit({
@@ -115,6 +143,8 @@ export function RatingForm({
       title: title.trim() || undefined,
       visitedAt: visitedAt?.toISOString(),
     });
+    // A new rating clears the form for the next one; an edit keeps its values.
+    if (editing) return;
     setComment('');
     setTitle('');
     setVisitTime(null);
@@ -122,43 +152,64 @@ export function RatingForm({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>Building</Text>
-      <PickerField
-        icon="business-outline"
-        accessibilityLabel={`Building: ${selectedLocation?.name ?? `Location ${selectedSpace.locationId}`}`}
-        value={selectedLocation?.name ?? `Location ${selectedSpace.locationId}`}
-        open={openPicker === 'building'}
-        onToggle={() => togglePicker('building')}
-        options={buildingIds.map((locationId) => {
-          const name = getLocationById(locationId)?.name ?? `Location ${locationId}`;
-          return {
-            key: locationId,
-            label: name,
-            accessibilityLabel: `Choose building ${name}`,
-            selected: locationId === selectedSpace.locationId,
-          };
-        })}
-        onSelect={chooseBuilding}
-      />
+      {editing ? (
+        <>
+          <Text style={styles.label}>Space</Text>
+          <View
+            style={styles.fixedSpace}
+            accessibilityLabel={`Space: ${selectedSpace.name}, ${selectedLocation?.name ?? ''}`}>
+            <Ionicons name="location-outline" size={18} color={Colors.maroon} />
+            <View style={styles.fixedSpaceText}>
+              <Text style={styles.pickerText}>
+                {selectedLocation
+                  ? `${shortSpaceName(selectedSpace.name, selectedLocation.name)} · ${selectedLocation.name}`
+                  : selectedSpace.name}
+              </Text>
+              <Text style={styles.fixedSpaceHint}>To rate another space, delete this rating and rate again.</Text>
+            </View>
+          </View>
+        </>
+      ) : (
+        <>
+          <Text style={styles.label}>Building</Text>
+          <PickerField
+            icon="business-outline"
+            accessibilityLabel={`Building: ${selectedLocation?.name ?? `Location ${selectedSpace.locationId}`}`}
+            value={selectedLocation?.name ?? `Location ${selectedSpace.locationId}`}
+            open={openPicker === 'building'}
+            onToggle={() => togglePicker('building')}
+            options={buildingIds.map((locationId) => {
+              const name = getLocationById(locationId)?.name ?? `Location ${locationId}`;
+              return {
+                key: locationId,
+                label: name,
+                accessibilityLabel: `Choose building ${name}`,
+                selected: locationId === selectedSpace.locationId,
+              };
+            })}
+            onSelect={chooseBuilding}
+          />
 
-      <Text style={styles.label}>Floor or area</Text>
-      <PickerField
-        icon="layers-outline"
-        accessibilityLabel={`Floor or area: ${selectedSpace.name}`}
-        value={selectedSpace.name}
-        open={openPicker === 'space'}
-        onToggle={() => togglePicker('space')}
-        options={buildingSpaces.map((space) => ({
-          key: space.id,
-          label: space.name,
-          accessibilityLabel: `Choose space ${space.name}`,
-          selected: space.id === selectedSpace.id,
-        }))}
-        onSelect={(id) => {
-          setSpaceId(id);
-          setOpenPicker(null);
-        }}
-      />
+          <Text style={styles.label}>Floor or area</Text>
+          <PickerField
+            icon="layers-outline"
+            accessibilityLabel={`Floor or area: ${selectedSpace.name}`}
+            value={selectedSpace.name}
+            open={openPicker === 'space'}
+            onToggle={() => togglePicker('space')}
+            options={buildingSpaces.map((space) => ({
+              key: space.id,
+              label: space.name,
+              accessibilityLabel: `Choose space ${space.name}`,
+              selected: space.id === selectedSpace.id,
+            }))}
+            onSelect={(id) => {
+              setSpaceId(id);
+              setOpenPicker(null);
+            }}
+          />
+        </>
+      )}
 
       <Text style={styles.label}>Overall Rating</Text>
       <StarRating value={stars} onChange={setStars} size={28} />
@@ -174,57 +225,67 @@ export function RatingForm({
       </View>
 
       <Text style={styles.label}>When were you here?</Text>
-      <View style={styles.chipRow}>
-        <Chip
-          label="Now"
-          icon="flash-outline"
-          selected={visitTime === null}
-          onPress={() => {
-            setVisitTime(null);
-            setTimeError(null);
-          }}
-        />
-        <Chip
-          label="Earlier today"
-          icon="time-outline"
-          selected={visitTime !== null}
-          onPress={() => chooseVisitTime({})}
-        />
-      </View>
-      {visitTime ? (
-        <View style={styles.timePicker}>
-          <Text style={styles.timeHeading}>Hour</Text>
+      {!timeEditable && editing ? (
+        <Text style={styles.timeLocked}>
+          {formatClockTime(ratingTime(editing))} on {new Date(ratingTime(editing)).toLocaleDateString()}. The time
+          can&apos;t change after the day you posted.
+        </Text>
+      ) : (
+        <>
           <View style={styles.chipRow}>
-            {HOURS.map((hour) => (
-              <Chip
-                key={hour}
-                label={String(hour)}
-                selected={visitTime.hour === hour}
-                onPress={() => chooseVisitTime({ hour })}
-              />
-            ))}
+            <Chip
+              label={postedAt ? `When posted (${formatClockTime(postedAt)})` : 'Now'}
+              icon="flash-outline"
+              selected={visitTime === null}
+              onPress={() => {
+                setVisitTime(null);
+                setTimeError(null);
+              }}
+            />
+            <Chip
+              label={postedAt ? 'Earlier' : 'Earlier today'}
+              icon="time-outline"
+              selected={visitTime !== null}
+              onPress={() => chooseVisitTime({})}
+            />
           </View>
-          <Text style={styles.timeHeading}>Minute</Text>
-          <View style={styles.chipRow}>
-            {MINUTES.map((minute) => (
-              <Chip
-                key={minute}
-                label={`:${String(minute).padStart(2, '0')}`}
-                selected={visitTime.minute === minute}
-                onPress={() => chooseVisitTime({ minute })}
-              />
-            ))}
-          </View>
-          <View style={styles.chipRow}>
-            <Chip label="AM" selected={!visitTime.pm} onPress={() => chooseVisitTime({ pm: false })} />
-            <Chip label="PM" selected={visitTime.pm} onPress={() => chooseVisitTime({ pm: true })} />
-          </View>
-          <Text style={styles.timeSummary}>
-            Rating for {formatClockTime(dateFromClockTime(visitTime, new Date()))} today
-          </Text>
-        </View>
-      ) : null}
-      {timeError ? <Text style={styles.timeError}>{timeError}</Text> : null}
+          {visitTime ? (
+            <View style={styles.timePicker}>
+              <Text style={styles.timeHeading}>Hour</Text>
+              <View style={styles.chipRow}>
+                {HOURS.map((hour) => (
+                  <Chip
+                    key={hour}
+                    label={String(hour)}
+                    selected={visitTime.hour === hour}
+                    onPress={() => chooseVisitTime({ hour })}
+                  />
+                ))}
+              </View>
+              <Text style={styles.timeHeading}>Minute</Text>
+              <View style={styles.chipRow}>
+                {MINUTES.map((minute) => (
+                  <Chip
+                    key={minute}
+                    label={`:${String(minute).padStart(2, '0')}`}
+                    selected={visitTime.minute === minute}
+                    onPress={() => chooseVisitTime({ minute })}
+                  />
+                ))}
+              </View>
+              <View style={styles.chipRow}>
+                <Chip label="AM" selected={!visitTime.pm} onPress={() => chooseVisitTime({ pm: false })} />
+                <Chip label="PM" selected={visitTime.pm} onPress={() => chooseVisitTime({ pm: true })} />
+              </View>
+              <Text style={styles.timeSummary}>
+                Rating for {formatClockTime(dateFromClockTime(visitTime, postedAt ?? new Date()))}{' '}
+                {postedAt ? 'that day' : 'today'}
+              </Text>
+            </View>
+          ) : null}
+          {timeError ? <Text style={styles.timeError}>{timeError}</Text> : null}
+        </>
+      )}
 
       <View style={styles.anonymousRow}>
         <View style={styles.anonymousText}>
@@ -355,6 +416,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     backgroundColor: Colors.surfaceAlt,
+  },
+  fixedSpace: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    backgroundColor: Colors.surfaceAlt,
+  },
+  fixedSpaceText: {
+    flex: 1,
+    gap: 2,
+  },
+  fixedSpaceHint: {
+    fontFamily: Typography.medium,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  timeLocked: {
+    fontFamily: Typography.medium,
+    fontSize: 13,
+    color: Colors.textSecondary,
   },
   pickerLeft: {
     flexDirection: 'row',

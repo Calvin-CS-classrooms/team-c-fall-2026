@@ -10,6 +10,11 @@ interface AppHeaderProps {
   subtitle?: string;
   /** Optional element at the far right, e.g. the ? help button on Home. */
   rightAccessory?: React.ReactNode;
+  /**
+   * Whether to pad the top by the safe-area inset. Turn off when something
+   * already sits above the header, e.g. a Back button. Defaults to true.
+   */
+  padTopInset?: boolean;
 }
 
 /**
@@ -21,12 +26,13 @@ interface AppHeaderProps {
  * @param title - Main heading text.
  * @param subtitle - Optional secondary text under the title.
  * @param rightAccessory - Optional element at the far right.
+ * @param padTopInset - Pad the top by the safe-area inset (default true).
  */
-export function AppHeader({ title, subtitle, rightAccessory }: AppHeaderProps) {
+export function AppHeader({ title, subtitle, rightAccessory, padTopInset = true }: AppHeaderProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.container, { paddingTop: (padTopInset ? insets.top : 0) + 12 }]}>
       <Image
         source={require('@/assets/images/calvin_logo.webp')}
         style={styles.logo}

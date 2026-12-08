@@ -96,6 +96,8 @@ export interface Rating {
   title?: string | null;
   /** The time the rating describes (earlier today, or now). Missing means the same as createdAt. */
   visitedAt?: string | null;
+  /** When the author last edited it; missing or null if never edited. */
+  editedAt?: string | null;
 }
 
 export interface Amenity {
@@ -168,6 +170,8 @@ export interface ActivityFeedItem {
   locationName: string;
   /** The rating's own headline, when the student wrote one. */
   title?: string;
+  /** Whether the author edited the rating after posting it. */
+  edited?: boolean;
   message: string;
   noise: NoiseLevel;
   waitMinutes?: number;
@@ -217,6 +221,21 @@ export interface NewRatingInput {
   title?: string;
   /** ISO time the rating describes, when it's earlier than now. Left out for "now". */
   visitedAt?: string;
+}
+
+/**
+ * An edit to one of your ratings: only the fields that changed. The space
+ * can't change. Null clears the title or tip, or resets the visit time to
+ * when the rating was posted.
+ */
+export interface RatingChanges {
+  numStars?: number;
+  crowdRating?: number;
+  perceivedNoise?: NoiseLevel;
+  description?: string | null;
+  isAnonymous?: boolean;
+  title?: string | null;
+  visitedAt?: string | null;
 }
 
 export interface AppSettings {
