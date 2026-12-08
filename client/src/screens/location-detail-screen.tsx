@@ -15,7 +15,7 @@ import { useAppData } from '@/context/app-context';
 import { categories } from '@/data/categories';
 import { getFloorById } from '@/data/floors';
 import { getLocationById } from '@/data/locations';
-import { getAmenityNamesBySpaceId } from '@/data/space-amenities';
+import { getAmenityNamesForSpace } from '@/data/space-amenities';
 import { useNow } from '@/hooks/use-now';
 import { openStatus, weekSchedule } from '@/utils/hours';
 import { goBack } from '@/utils/navigation';
@@ -114,7 +114,7 @@ export function LocationDetailScreen() {
                     name={space.name}
                     categoryName={categoryName}
                     floorName={floor?.name ?? 'Floor'}
-                    amenities={getAmenityNamesBySpaceId(space.id)}
+                    amenities={getAmenityNamesForSpace(space.name)}
                     isFavorite={isFavorite(space.id)}
                     onToggleFavorite={() => toggleFavorite(space)}
                     onRate={() => router.push({ pathname: '/ratings', params: { spaceId: String(space.id) } })}

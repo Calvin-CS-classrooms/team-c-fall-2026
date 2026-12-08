@@ -1,70 +1,59 @@
-import {
-  getAmenitiesBySpaceId,
-  getAmenityNamesBySpaceId,
-  getSpaceIdsByAmenityId,
-  spaceAmenities,
-} from '@/data/space-amenities';
+// Tests the "What's here" tags on each space.
 import { amenities } from '@/data/amenities';
+import { getAmenityNamesForSpace, spacesWithAmenities } from '@/data/space-amenities';
 import { spaces } from '@/data/spaces';
 
-describe('spaceAmenities mock data', () => {
-  it('has unique (spaceId, amenityId) pairs', () => {
-    const keys = spaceAmenities.map((entry) => `${entry.spaceId}-${entry.amenityId}`);
-    expect(new Set(keys).size).toBe(keys.length);
-  });
+// Spaces that exist only in the Supabase spaces table, not in the bundled data.
+const SERVER_ONLY_SPACES = [
+  'Hekman Basement Lounge',
+  'Hekman Commons Seating',
+  'North Hall 2nd Floor Offices',
+  'CUBE',
+  'CFAC Practice Rooms',
+  'Hiemenga Printer Study Area',
+];
 
-  it('references only existing spaces and amenities', () => {
-    const spaceIds = new Set(spaces.map((space) => space.id));
-    const amenityIds = new Set(amenities.map((amenity) => amenity.id));
+const GYM_TAGS = ['Free Weights', 'Cardio Machines', 'Strength Machines', 'Locker Rooms', 'Running Track'];
 
-    for (const entry of spaceAmenities) {
-      expect(spaceIds.has(entry.spaceId)).toBe(true);
-      expect(amenityIds.has(entry.amenityId)).toBe(true);
+describe('space tags', () => {
+  it('lists tags for every bundled and server space', () => {
+    for (const name of [...spaces.map((space) => space.name), ...SERVER_ONLY_SPACES]) {
+      expect([name, getAmenityNamesForSpace(name).length > 0]).toEqual([name, true]);
     }
   });
 
-  it('has at least one amenity per space', () => {
-    for (const space of spaces) {
-      expect(getAmenitiesBySpaceId(space.id).length).toBeGreaterThan(0);
-    }
-  });
-});
-
-describe('getAmenitiesBySpaceId', () => {
-  it('returns only entries for the given space', () => {
-    const hekmanCommons = getAmenitiesBySpaceId(1);
-    expect(hekmanCommons.length).toBeGreaterThan(0);
-    for (const entry of hekmanCommons) {
-      expect(entry.spaceId).toBe(1);
+  it('uses only tag names from the amenities list, each once per space', () => {
+    const known = new Set(amenities.map((amenity) => amenity.name));
+    for (const name of spacesWithAmenities) {
+      const tags = getAmenityNamesForSpace(name);
+      expect(new Set(tags).size).toBe(tags.length);
+      for (const tag of tags) expect([name, tag, known.has(tag)]).toEqual([name, tag, true]);
     }
   });
 
-  it('returns an empty array for an unknown space', () => {
-    expect(getAmenitiesBySpaceId(999)).toEqual([]);
+  it('returns no tags for an unknown space', () => {
+    expect(getAmenityNamesForSpace('Nowhere')).toEqual([]);
   });
-});
 
-describe('getSpaceIdsByAmenityId', () => {
-  it('returns only entries for the given amenity', () => {
-    const groupTables = getSpaceIdsByAmenityId(35);
-    expect(groupTables.length).toBeGreaterThan(0);
-    for (const entry of groupTables) {
-      expect(entry.amenityId).toBe(35);
+  it('keeps gym tags to Morren Fitness Center', () => {
+    for (const name of spacesWithAmenities.filter((space) => !space.startsWith('Morren'))) {
+      expect([name, getAmenityNamesForSpace(name).filter((tag) => GYM_TAGS.includes(tag))]).toEqual([name, []]);
     }
   });
 
-  it('returns an empty array for an unknown amenity', () => {
-    expect(getSpaceIdsByAmenityId(999)).toEqual([]);
+  it('tags the Business Building for study, not exercise', () => {
+    expect(getAmenityNamesForSpace('Business Commons')).toEqual([
+      'Seating',
+      'Individual Seating',
+      'Window Seating',
+      'Natural Light',
+    ]);
+    expect(getAmenityNamesForSpace('Business Quiet Rooms')).toEqual(['Quiet', 'Study Rooms', 'Group Friendly']);
   });
-});
 
-describe('getAmenityNamesBySpaceId', () => {
-  it("returns the names of a space's amenities in data order", () => {
-    expect(getAmenityNamesBySpaceId(20)).toEqual(['Seating', 'Espresso Bar', 'Mobile Order']);
-  });
-
-  it('returns an empty list for an unknown space', () => {
-    expect(getAmenityNamesBySpaceId(999)).toEqual([]);
+  it('separates the weight room from the cardio floor', () => {
+    expect(getAmenityNamesForSpace('Morren Main Gym')).not.toContain('Free Weights');
+    expect(getAmenityNamesForSpace('Morren Weight Room')).not.toContain('Cardio Machines');
   });
 });
 
@@ -76,25 +65,18 @@ describe('campus-wide amenities', () => {
     expect(names).not.toContain('Wi-Fi');
     expect(names).not.toContain('Outlets');
   });
-
-  it('does not attach Wi-Fi or outlets to any space', () => {
-    for (const space of spaces) {
-      expect(getAmenityNamesBySpaceId(space.id)).not.toEqual(expect.arrayContaining(['Wi-Fi']));
-      expect(getAmenityNamesBySpaceId(space.id)).not.toEqual(expect.arrayContaining(['Outlets']));
-    }
-  });
 });
 
 describe('Hekman Library amenities', () => {
   it.each([
     [
       'Basement',
-      2,
+      'Hekman Library Basement',
       ['Individual Desks with Monitors', 'Gaming PCs', 'Gaming Room', 'CIT Department', 'Printer', 'Group Tables'],
     ],
     [
       'Student Commons',
-      1,
+      'Hekman Library Student Commons',
       [
         'Group Friendly',
         'Vending Machines',
@@ -115,7 +97,7 @@ describe('Hekman Library amenities', () => {
     ],
     [
       '3rd Floor',
-      3,
+      'Hekman Library 3rd Floor',
       [
         'Reservable Individual Study Rooms',
         'Fireplace',
@@ -131,11 +113,11 @@ describe('Hekman Library amenities', () => {
     ],
     [
       '4th Floor',
-      4,
+      'Hekman Library 4th Floor',
       ['PhD Seminary Office', 'H. Henry Meeter Center', 'Seminary Carrels', 'Group Tables', 'Study Carrels', 'Whiteboards'],
     ],
-    ['5th Floor', 21, ['Group Tables', 'Study Carrels', 'Whiteboards']],
-  ])('lists what the %s has', (_level, spaceId, expected) => {
-    expect(getAmenityNamesBySpaceId(spaceId)).toEqual(expected);
+    ['5th Floor', 'Hekman Library 5th Floor', ['Group Tables', 'Study Carrels', 'Whiteboards']],
+  ])('lists what the %s has', (_level, spaceName, expected) => {
+    expect(getAmenityNamesForSpace(spaceName)).toEqual(expected);
   });
 });

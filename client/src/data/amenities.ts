@@ -55,6 +55,12 @@ export const amenities: Amenity[] = [
   { id: 53, name: 'H. Henry Meeter Center' },
   { id: 54, name: 'Seminary Carrels' },
   { id: 55, name: 'Study Carrels' },
+  { id: 56, name: 'Strength Machines' },
+  { id: 57, name: 'Running Track' },
+  { id: 58, name: 'Practice Rooms' },
+  { id: 59, name: 'Pianos' },
+  { id: 60, name: 'Faculty Offices' },
+  { id: 61, name: 'Dining Hall' },
 ];
 
 export function getAmenityById(id: number): Amenity | undefined {
