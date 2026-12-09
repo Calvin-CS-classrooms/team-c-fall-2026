@@ -2,12 +2,13 @@ import { getLocationById } from '@/data/locations';
 import type { Location, Rating, Space } from '@/types';
 import { isLocationOpen } from '@/utils/hours';
 
-export type DiscoveryFilter = 'now-open' | 'quiet' | 'trending';
+export type DiscoveryFilter = 'now-open' | 'quiet' | 'trending' | 'top-rated';
 
 export const DISCOVERY_FILTERS: { key: DiscoveryFilter; label: string }[] = [
   { key: 'now-open', label: 'Now Open' },
   { key: 'quiet', label: 'Quiet Spots' },
   { key: 'trending', label: 'Trending' },
+  { key: 'top-rated', label: 'Top Rated' },
 ];
 
 /** A space is trending when it has community ratings within this window. */
@@ -51,8 +52,14 @@ export function applyDiscoveryFilters(
     (space) =>
       (!active.has('now-open') || isSpaceOpen(space, now, findLocation)) &&
       (!active.has('quiet') || isQuietSpot(space)) &&
-      (!active.has('trending') || recentRatingCount(space.id, ratings) > 0),
+      (!active.has('trending') || recentRatingCount(space.id, ratings) > 0) &&
+      (!active.has('top-rated') || space.overallRating > 0),
   );
+
+  // Top Rated: highest overall rating first (US-06).
+  if (active.has('top-rated')) {
+    return [...result].sort((a, b) => b.overallRating - a.overallRating);
+  }
 
   if (active.has('trending')) {
     return [...result].sort(
