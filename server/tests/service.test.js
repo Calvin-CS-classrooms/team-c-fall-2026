@@ -471,7 +471,7 @@ describe("rating upvotes", () => {
     expect(repository.createRatingVote).toHaveBeenCalledWith(
       expect.objectContaining({ ratingId: 9, userId: 2 }),
     );
-    expect(repository.updateRating).toHaveBeenCalledWith(9, { numUpvotes: 1 });
+    expect(repository.updateRating).toHaveBeenCalledWith(9, { numUpvotes: 1, numDownvotes: 0 });
     expect(result.numUpvotes).toBe(1);
   });
 
@@ -511,7 +511,7 @@ describe("rating upvotes", () => {
     const result = await service.removeRatingUpvote(9, 2);
 
     expect(repository.deleteRatingVote).toHaveBeenCalledWith(9, 2);
-    expect(repository.updateRating).toHaveBeenCalledWith(9, { numUpvotes: 0 });
+    expect(repository.updateRating).toHaveBeenCalledWith(9, { numUpvotes: 0, numDownvotes: 0 });
     expect(result.numUpvotes).toBe(0);
   });
 

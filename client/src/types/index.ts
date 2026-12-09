@@ -74,6 +74,27 @@ export interface Space {
   currentNoiseLevel: NoiseLevel;
 }
 
+/** A like (1), a dislike (-1), or no vote (0). */
+export type Vote = 1 | -1 | 0;
+
+/** A comment on a rating, as the server shapes it for the signed-in student. */
+export interface RatingComment {
+  id: number;
+  ratingId: number;
+  /** Null for someone else's anonymous comment, or a deleted account. */
+  userId: number | null;
+  body: string;
+  isAnonymous: boolean;
+  createdAt: string;
+  editedAt: string | null;
+  numUpvotes: number;
+  numDownvotes: number;
+  /** "Noah D."; null when anonymous. */
+  authorName: string | null;
+  isMine: boolean;
+  myVote: Vote;
+}
+
 export interface Rating {
   id: number;
   userId: number;
@@ -83,12 +104,17 @@ export interface Rating {
   crowdRating: number;
   perceivedNoise: NoiseLevel;
   description: string;
+  /** Likes. */
   numUpvotes: number;
+  /** Dislikes; missing on older data means none. */
+  numDownvotes?: number;
+  /** How many comments it has; missing on older data means none. */
+  numComments?: number;
   /**
-   * Whether the signed-in student has upvoted this rating. Set by the app from
-   * GET /ratings/votes/mine; missing means not upvoted (or nobody is logged in).
+   * How the signed-in student voted on this rating: 1 liked, -1 disliked, 0 or
+   * missing not voted. Set by the app from GET /ratings/votes/mine.
    */
-  hasUpvoted?: boolean;
+  myVote?: Vote;
   /**
    * Whether the rating was submitted with Anonymous Mode on. The owner is
    * still stored in userId, but the author is shown as "Anonymous user".

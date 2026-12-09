@@ -24,11 +24,11 @@ import {
   fetchFavorites,
   fetchMyRatingVotes,
   fetchRatings,
-  removeRatingUpvote,
+  fetchSpotSuggestions,
+  setRatingVote,
   submitRating,
   updateRating,
   updateUser,
-  upvoteRating,
 } from '@/services/campus-api';
 import type {
   AppSettings,
@@ -42,6 +42,7 @@ import type {
   SpotSuggestion,
   SuggestionVote,
   User,
+  Vote,
 } from '@/types';
 import { isCalvinEmail } from '@/utils/verification';
 import { hasSuggestedToday } from '@/utils/suggestions';
@@ -82,10 +83,13 @@ interface AppContextValue {
   ratings: Rating[];
   addRating: (input: NewRatingInput) => void;
   /**
-   * Upvotes a rating, or removes your upvote if you already gave one. Any
-   * rating can be upvoted, including your own, but only once per student.
+   * Likes (1) or dislikes (-1) a rating. Tapping the same one again removes
+   * your vote; tapping the other switches it. One vote per student per rating,
+   * including your own.
    */
-  markHelpful: (id: number) => void;
+  voteOnRating: (id: number, vote: 1 | -1) => void;
+  /** Updates a rating's comment count after a comment is added or deleted. */
+  setCommentCount: (ratingId: number, count: number) => void;
   deleteRating: (id: number) => void;
   /** Change one of your own ratings (any field but the space). */
   editRating: (id: number, changes: RatingChanges) => void;
@@ -159,10 +163,10 @@ export function nameFromEmail(email: string): string {
 export function AppProvider({ children, serverAvailable = false }: PropsWithChildren & { serverAvailable?: boolean }) {
   const [account, setAccount] = useState<User | null>(null);
   const [ratings, setRatings] = useState<Rating[]>(initialRatings);
-  // The rating ids the signed-in student has upvoted. Kept apart from the
-  // ratings so a refresh from the server (which doesn't know who is asking)
-  // doesn't lose them.
-  const [upvotedIds, setUpvotedIds] = useState<number[]>([]);
+  // How the signed-in student voted on each rating (rating id -> 1 or -1).
+  // Kept apart from the ratings so a refresh from the server (which doesn't
+  // know who is asking) doesn't lose them.
+  const [myVotes, setMyVotes] = useState<Record<number, 1 | -1>>({});
   // The ratings as loaded, kept so live metrics can tell what changed since.
   const [loadedRatings] = useState<Rating[]>(initialRatings);
   // Next id for a locally created rating. Read from initialRatings at mount, not
@@ -204,8 +208,8 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
           .then(setFavorites)
           .catch((error) => console.warn('Failed to load favorites from server:', error));
         fetchMyRatingVotes()
-          .then((votes) => setUpvotedIds(votes.map((vote) => vote.ratingId)))
-          .catch((error) => console.warn('Failed to load your upvotes from server:', error));
+          .then((votes) => setMyVotes(Object.fromEntries(votes.map((vote) => [vote.ratingId, vote.vote ?? 1]))))
+          .catch((error) => console.warn('Failed to load your votes from server:', error));
       }
     },
     [serverAvailable],
@@ -235,7 +239,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
   const logOut = useCallback(() => {
     setAuthSession(null);
     setAccount(null);
-    setUpvotedIds([]);
+    setMyVotes({});
   }, []);
 
   // When the session can't be renewed, log out and say why.
@@ -267,7 +271,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
     );
     setFavorites([]);
     setSettings(DEFAULT_SETTINGS);
-    setUpvotedIds([]);
+    setMyVotes({});
     setAuthSession(null);
     setAccount(null);
   }, [account]);
@@ -340,50 +344,69 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
     [account, settings.anonymousMode, serverAvailable, showSuccess],
   );
 
-  // Upvotes a rating, or removes your upvote if you already gave one. The
-  // local state updates immediately (assume it worked); if the server sync
-  // fails, the count and your vote are changed back and the user is notified.
-  // Any rating can be upvoted, including your own, but only once per student.
-  const markHelpful = useCallback(
-    (id: number) => {
+  // Likes or dislikes a rating; the same vote again removes it, the other
+  // switches it. The local state updates immediately (assume it worked); if
+  // the server sync fails, the counts and your vote are changed back and the
+  // user is notified.
+  const voteOnRating = useCallback(
+    (id: number, vote: 1 | -1) => {
       if (!account) return;
       const previous = ratings.find((rating) => rating.id === id);
       if (!previous) return;
-      const wasUpvoted = upvotedIds.includes(id);
+      const before = (myVotes[id] ?? 0) as Vote;
+      const after: Vote = before === vote ? 0 : vote;
+      const count = (value: Vote) => ({ up: value === 1 ? 1 : 0, down: value === -1 ? 1 : 0 });
 
-      setUpvotedIds((prev) => (wasUpvoted ? prev.filter((ratingId) => ratingId !== id) : [...prev, id]));
+      setMyVotes((prev) => {
+        const next = { ...prev };
+        if (after === 0) delete next[id];
+        else next[id] = after;
+        return next;
+      });
       setRatings((prev) =>
         prev.map((rating) =>
           rating.id === id
-            ? { ...rating, numUpvotes: Math.max(0, rating.numUpvotes + (wasUpvoted ? -1 : 1)) }
+            ? {
+                ...rating,
+                numUpvotes: Math.max(0, rating.numUpvotes - count(before).up + count(after).up),
+                numDownvotes: Math.max(0, (rating.numDownvotes ?? 0) - count(before).down + count(after).down),
+              }
             : rating,
         ),
       );
 
       if (serverAvailable) {
-        const request = wasUpvoted ? removeRatingUpvote(id) : upvoteRating(id);
-        request
+        setRatingVote(id, after)
           .then((saved) => {
-            // Trust the server's count, which is the number of vote rows.
+            // Trust the server's counts, which come from the vote rows.
             if (saved?.id !== id) return;
             setRatings((prev) =>
-              prev.map((rating) => (rating.id === id ? { ...rating, numUpvotes: saved.numUpvotes } : rating)),
+              prev.map((rating) =>
+                rating.id === id
+                  ? { ...rating, numUpvotes: saved.numUpvotes, numDownvotes: saved.numDownvotes ?? 0 }
+                  : rating,
+              ),
             );
           })
           .catch((error) => {
-            setUpvotedIds((prev) => (wasUpvoted ? [...prev, id] : prev.filter((ratingId) => ratingId !== id)));
+            setMyVotes((prev) => {
+              const next = { ...prev };
+              if (before === 0) delete next[id];
+              else next[id] = before;
+              return next;
+            });
             setRatings((prev) => prev.map((rating) => (rating.id === id ? previous : rating)));
-            setServerError(
-              wasUpvoted
-                ? 'Your upvote could not be removed. Please try again.'
-                : 'Your upvote could not be saved. Please try again.',
-            );
-            console.warn('Failed to sync rating upvote to server:', error);
+            setServerError('Your vote could not be saved. Please try again.');
+            console.warn('Failed to sync rating vote to server:', error);
           });
       }
     },
-    [account, ratings, upvotedIds, serverAvailable],
+    [account, ratings, myVotes, serverAvailable],
   );
+
+  const setCommentCount = useCallback((ratingId: number, count: number) => {
+    setRatings((prev) => prev.map((rating) => (rating.id === ratingId ? { ...rating, numComments: count } : rating)));
+  }, []);
 
   // Edits one of the signed-in student's ratings. The local state updates
   // immediately; the server's saved copy replaces it when it arrives, and if
@@ -475,6 +498,20 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
 
   const locations = useMemo(() => baseLocations, []);
 
+  // Students' real suggestions replace the demo ones once the server answers.
+  useEffect(() => {
+    if (!serverAvailable) return;
+    let cancelled = false;
+    fetchSpotSuggestions()
+      .then((loaded) => {
+        if (!cancelled && Array.isArray(loaded)) setSuggestions(loaded);
+      })
+      .catch((error) => console.warn('Failed to load suggestions from server:', error));
+    return () => {
+      cancelled = true;
+    };
+  }, [serverAvailable]);
+
   const submitSuggestion = useCallback(
     (input: NewSuggestionInput) => {
       if (!account) return 'Log in with your Calvin email to suggest a space.';
@@ -544,11 +581,11 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
   // added or deleted since the app loaded (see utils/live-metrics.ts).
   const spaces = useMemo(() => withLiveMetrics(baseSpaces, loadedRatings, ratings), [loadedRatings, ratings]);
 
-  // The ratings as the screens see them: each carries whether the signed-in
-  // student has upvoted it, so the Helpful button can show its state.
+  // The ratings as the screens see them: each carries how the signed-in
+  // student voted on it, so the like and dislike buttons can show it.
   const ratingsWithVotes = useMemo(
-    () => ratings.map((rating) => ({ ...rating, hasUpvoted: upvotedIds.includes(rating.id) })),
-    [ratings, upvotedIds],
+    () => ratings.map((rating) => ({ ...rating, myVote: myVotes[rating.id] ?? 0 })),
+    [ratings, myVotes],
   );
 
   // Adds the space to favorites if absent, or removes it if already present.
@@ -654,7 +691,8 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       spaces,
       ratings: ratingsWithVotes,
       addRating,
-      markHelpful,
+      voteOnRating,
+      setCommentCount,
       deleteRating,
       editRating,
       setRatingAnonymous,
@@ -687,7 +725,8 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       spaces,
       ratingsWithVotes,
       addRating,
-      markHelpful,
+      voteOnRating,
+      setCommentCount,
       deleteRating,
       editRating,
       setRatingAnonymous,

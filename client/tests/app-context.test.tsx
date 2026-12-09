@@ -83,11 +83,11 @@ function ContextProbe() {
       <Text testID="others-public-count">
         {data.ratings.filter((rating) => rating.userId !== data.account?.id && !rating.isAnonymous).length}
       </Text>
-      <Pressable
-        testID="mark-helpful"
-        onPress={() => firstRating && data.markHelpful(firstRating.id)}
-      />
-      <Text testID="first-upvoted">{String(firstRating?.hasUpvoted ?? false)}</Text>
+      <Pressable testID="mark-helpful" onPress={() => firstRating && data.voteOnRating(firstRating.id, 1)} />
+      <Pressable testID="dislike" onPress={() => firstRating && data.voteOnRating(firstRating.id, -1)} />
+      <Text testID="first-upvoted">{String(firstRating?.myVote === 1)}</Text>
+      <Text testID="first-my-vote">{String(firstRating?.myVote ?? 0)}</Text>
+      <Text testID="first-downvote-count">{firstRating?.numDownvotes ?? 0}</Text>
       <Pressable
         testID="delete-rating"
         onPress={() => firstRating && data.deleteRating(firstRating.id)}
@@ -176,7 +176,23 @@ describe('AppProvider', () => {
     expect(getNode(view, 'rating-count').props.children).toBe(initialCount);
   });
 
-  it('removes your upvote when you tap Helpful again, so each rating gets one vote', async () => {
+  it('switches a like to a dislike, so each student has one vote per rating', async () => {
+    const view = renderContext();
+    await logInAs(view);
+    act(() => getNode(view, 'add-rating').props.onPress());
+
+    act(() => getNode(view, 'mark-helpful').props.onPress());
+    act(() => getNode(view, 'dislike').props.onPress());
+    expect(getNode(view, 'first-upvote-count').props.children).toBe(0);
+    expect(getNode(view, 'first-downvote-count').props.children).toBe(1);
+    expect(getNode(view, 'first-my-vote').props.children).toBe('-1');
+
+    act(() => getNode(view, 'dislike').props.onPress());
+    expect(getNode(view, 'first-downvote-count').props.children).toBe(0);
+    expect(getNode(view, 'first-my-vote').props.children).toBe('0');
+  });
+
+  it('removes your like when you tap it again, so each rating gets one vote', async () => {
     const view = renderContext();
     await logInAs(view);
     act(() => getNode(view, 'add-rating').props.onPress());

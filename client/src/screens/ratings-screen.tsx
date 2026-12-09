@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -6,6 +7,7 @@ import { AppHeader } from '@/components/app-header';
 import { ImpactScoreCard } from '@/components/impact-score-card';
 import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
 import { RatingForm } from '@/components/rating-form';
+import { RatingSheetHost } from '@/components/rating-sheet-host';
 import { RatingHistoryRow } from '@/components/rating-history-row';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -23,7 +25,9 @@ import { spaceIdFromParam } from '@/utils/route-params';
  * page) preselects that space in the form.
  */
 export function RatingsScreen() {
-  const { ratings, addRating, markHelpful, deleteRating, editRating, account, settings } = useAppData();
+  const { ratings, addRating, voteOnRating, deleteRating, editRating, account, settings } = useAppData();
+  // The rating whose comments are open, or null.
+  const [openRatingId, setOpenRatingId] = useState<number | null>(null);
   const requestedSpaceId = spaceIdFromParam(useLocalSearchParams<{ spaceId?: string }>().spaceId);
   const myRatings = ratings.filter((rating) => isOwnRating(rating, account?.id));
   // Total helpful votes across all of the user's ratings.
@@ -72,7 +76,8 @@ export function RatingsScreen() {
                   key={rating.id}
                   rating={rating}
                   name={space?.name ?? `Space ${rating.spaceId}`}
-                  onMarkHelpful={() => markHelpful(rating.id)}
+                  onVote={(vote) => voteOnRating(rating.id, vote)}
+                  onOpenComments={() => setOpenRatingId(rating.id)}
                   onDelete={() => deleteRating(rating.id)}
                   onEdit={(changes) => editRating(rating.id, changes)}
                 />
@@ -82,6 +87,7 @@ export function RatingsScreen() {
           </View>
         </View>
       </KeyboardAwareScroll>
+      <RatingSheetHost ratingId={openRatingId} onClose={() => setOpenRatingId(null)} />
     </SafeAreaView>
   );
 }

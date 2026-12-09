@@ -10,6 +10,7 @@ const notificationsRouter = require("./routes/notifications");
 const authRouter = require("./routes/auth");
 const suggestionsRouter = require("./routes/suggestions");
 const usersRouter = require("./routes/users");
+const commentsRouter = require("./routes/comments");
 
 const app = express();
 
@@ -28,5 +29,6 @@ app.use("/api/notifications", notificationsRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/suggestions", suggestionsRouter);
 app.use("/api/users", usersRouter);
+app.use("/api", commentsRouter);
 
 module.exports = app;

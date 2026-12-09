@@ -224,20 +224,20 @@ where lower(l.name) = lower('Peet''s Coffee')
 -- Spaces (skipped when the building already has a space with that name)
 
 insert into spaces (id, "locationId", "categoryId", "floorId", name, description, "noiseLevel", "spotSuggestionId", image) overriding system value
-select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Hekman Library Basement', 'Individual desks with monitors, gaming PCs and a gaming room, and the CIT department.', 'lowBuzz', null, null
+select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Hekman Library Basement 1st Floor', 'Individual desks with monitors, gaming PCs and a gaming room, and the CIT department.', 'lowBuzz', null, null
 from locations l
 join floors f on f."locationId" = l.id and lower(f.name) = lower('Hekman 1 (Basement)')
 join categories c on lower(c.name) = lower('Study')
 where lower(l.name) = lower('Hekman Library')
-  and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Hekman Library Basement'));
+  and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Hekman Library Basement 1st Floor'));
 
 insert into spaces (id, "locationId", "categoryId", "floorId", name, description, "noiseLevel", "spotSuggestionId", image) overriding system value
-select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Hekman Library Student Commons', 'Main level with Peet''s Coffee, Commons Square, the CIT help desk, tutoring, and student offices.', 'social', null, null
+select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Hekman Library Student Commons 2nd Floor', 'Main level with Peet''s Coffee, Commons Square, the CIT help desk, tutoring, and student offices.', 'social', null, null
 from locations l
 join floors f on f."locationId" = l.id and lower(f.name) = lower('Hekman 2 (Peets)')
 join categories c on lower(c.name) = lower('Study')
 where lower(l.name) = lower('Hekman Library')
-  and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Hekman Library Student Commons'));
+  and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Hekman Library Student Commons 2nd Floor'));
 
 insert into spaces (id, "locationId", "categoryId", "floorId", name, description, "noiseLevel", "spotSuggestionId", image) overriding system value
 select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Hekman Library 3rd Floor', 'Reservable study rooms, a fireplace, an open social area, and the Rhetoric Center, Career Center, and Campus Ministries.', 'social', null, null
@@ -398,8 +398,8 @@ declare
 begin
   select string_agg(e.building || ' / ' || e.space, ', ') into missing
   from (values
-    ('Hekman Library', 'Hekman Library Basement'),
-    ('Hekman Library', 'Hekman Library Student Commons'),
+    ('Hekman Library', 'Hekman Library Basement 1st Floor'),
+    ('Hekman Library', 'Hekman Library Student Commons 2nd Floor'),
     ('Hekman Library', 'Hekman Library 3rd Floor'),
     ('Hekman Library', 'Hekman Library 4th Floor'),
     ('Hekman Library', 'Hekman Library 5th Floor'),

@@ -11,6 +11,7 @@ const {
   getRatingVotesByUserId,
   addRatingUpvote,
   removeRatingUpvote,
+  setRatingVote,
 } = require("../services/campus-service");
 
 const {
@@ -205,6 +206,20 @@ router.post("/:id/upvote", requireAuth, async (req, res) => {
     res.json(await addRatingUpvote(id, req.user.id));
   } catch (err) {
     sendError(res, err, "Your upvote could not be saved. Please try again.");
+  }
+});
+
+// Like (1), dislike (-1) or clear (0) your vote on a rating. Body: { vote }.
+// One vote per student: liking a rating you disliked switches your vote.
+// Returns the rating with its new numUpvotes (likes) and numDownvotes.
+router.put("/:id/vote", requireAuth, async (req, res) => {
+  const id = parseRatingId(req, res);
+  if (id === null) return;
+
+  try {
+    res.json(await setRatingVote(id, req.user.id, req.body?.vote));
+  } catch (err) {
+    sendError(res, err, "Your vote could not be saved. Please try again.");
   }
 });
 

@@ -71,12 +71,12 @@ describe('Hekman Library amenities', () => {
   it.each([
     [
       'Basement',
-      'Hekman Library Basement',
+      'Hekman Library Basement 1st Floor',
       ['Individual Desks with Monitors', 'Gaming PCs', 'Gaming Room', 'CIT Department', 'Printer', 'Group Tables'],
     ],
     [
       'Student Commons',
-      'Hekman Library Student Commons',
+      'Hekman Library Student Commons 2nd Floor',
       [
         'Group Friendly',
         'Vending Machines',

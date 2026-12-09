@@ -270,12 +270,43 @@ async function deleteRating(id) {
 
 // --- Rating upvotes --------------------------------------------------------
 
-// A rating's public count is the number of rows in "ratingVotes", so it is
-// recounted after every change instead of being incremented blindly. That
-// keeps the count correct even if a vote was added or removed out of band.
+// Each vote is a like (1) or a dislike (-1); rows from before dislikes existed
+// have no vote and count as likes.
+function countVotes(votes) {
+  const dislikes = votes.filter((vote) => vote.vote === -1).length;
+  return { numUpvotes: votes.length - dislikes, numDownvotes: dislikes };
+}
+
+// A rating's like and dislike counts come from the rows in "ratingVotes", so
+// they are recounted after every change instead of being incremented blindly.
+// That keeps them correct even if a vote was added or removed out of band.
 async function recountUpvotes(ratingId) {
   const votes = await repository.getRatingVotesByRatingId(ratingId);
-  return repository.updateRating(ratingId, { numUpvotes: votes.length });
+  return repository.updateRating(ratingId, countVotes(votes));
+}
+
+const VOTES = [1, -1, 0];
+
+function checkVote(vote) {
+  if (!VOTES.includes(vote)) throw new AppError(400, "vote must be 1 (like), -1 (dislike) or 0 (remove)", "vote");
+}
+
+/**
+ * Sets the given student's vote on a rating: 1 likes it, -1 dislikes it and
+ * 0 removes their vote. A student has at most one vote per rating, so liking
+ * a rating they disliked switches the vote.
+ *
+ * @returns {Promise<object>} The rating with its new numUpvotes and numDownvotes.
+ * @throws {AppError} 400 for a bad vote, 404 for an unknown rating.
+ */
+async function setRatingVote(ratingId, userId, vote) {
+  checkVote(vote);
+  const rating = await repository.getRatingById(ratingId);
+  if (!rating) throw new AppError(404, "Rating not found");
+
+  if (vote === 0) await repository.deleteRatingVote(ratingId, userId);
+  else await repository.upsertRatingVote({ ratingId, userId, vote, createdAt: new Date().toISOString() });
+  return recountUpvotes(ratingId);
 }
 
 /** The rating ids the given student has upvoted, for marking ratings in the app. */
@@ -333,6 +364,130 @@ async function createSpotSuggestion(suggestion) {
   return repository.createSpotSuggestion(suggestion);
 }
 
+/** Every spot suggestion, newest first. */
+async function getSpotSuggestions() {
+  return repository.getAllSpotSuggestions();
+}
+
+// --- Rating comments -------------------------------------------------------
+
+const MAX_COMMENT_LENGTH = 500;
+
+function checkCommentBody(body) {
+  if (typeof body !== "string" || !body.trim()) throw new AppError(400, "Write a comment first.", "body");
+  if (body.trim().length > MAX_COMMENT_LENGTH) {
+    throw new AppError(400, `Comments can be at most ${MAX_COMMENT_LENGTH} characters.`, "body");
+  }
+  return body.trim();
+}
+
+function checkAnonymous(isAnonymous) {
+  if (isAnonymous !== undefined && typeof isAnonymous !== "boolean") {
+    throw new AppError(400, "isAnonymous must be true or false", "isAnonymous");
+  }
+}
+
+/**
+ * Shapes comments for one student: adds authorName (null when anonymous),
+ * isMine and myVote (1, -1 or 0), and hides who wrote an anonymous comment.
+ */
+async function shapeComments(comments, userId) {
+  const named = await withAuthorNames(comments);
+  const votes = await repository.getCommentVotesByUserId(
+    userId,
+    comments.map((comment) => comment.id),
+  );
+  return named.map((comment) => {
+    const isMine = comment.userId != null && String(comment.userId) === String(userId);
+    const myVote = votes.find((vote) => String(vote.commentId) === String(comment.id))?.vote ?? 0;
+    const shaped = { ...comment, userId: comment.isAnonymous && !isMine ? null : comment.userId, isMine, myVote };
+    delete shaped.deletedAt;
+    return shaped;
+  });
+}
+
+async function recountComments(ratingId) {
+  const comments = await repository.getCommentsByRatingId(ratingId);
+  await repository.updateRating(ratingId, { numComments: comments.length });
+}
+
+/** Finds a comment that hasn't been deleted, or throws 404. */
+async function findComment(commentId) {
+  const comment = await repository.getCommentById(commentId);
+  if (!comment || comment.deletedAt) throw new AppError(404, "Comment not found");
+  return comment;
+}
+
+/** Finds the student's own comment, or throws 404 / 403. */
+async function findOwnComment(commentId, userId) {
+  const comment = await findComment(commentId);
+  if (String(comment.userId) !== String(userId)) throw new AppError(403, "You can only change your own comments.");
+  return comment;
+}
+
+/** A rating's comments, oldest first, shaped for the given student. */
+async function getComments(ratingId, userId) {
+  const rating = await repository.getRatingById(ratingId);
+  if (!rating) throw new AppError(404, "Rating not found");
+  return shapeComments(await repository.getCommentsByRatingId(ratingId), userId);
+}
+
+/** Adds a comment to a rating. Body: { body, isAnonymous? }. */
+async function addComment(ratingId, userId, { body, isAnonymous } = {}) {
+  const text = checkCommentBody(body);
+  checkAnonymous(isAnonymous);
+  const rating = await repository.getRatingById(ratingId);
+  if (!rating) throw new AppError(404, "Rating not found");
+
+  const comment = await repository.createComment({
+    ratingId,
+    userId,
+    body: text,
+    isAnonymous: isAnonymous ?? false,
+    createdAt: new Date().toISOString(),
+  });
+  await recountComments(ratingId);
+  return (await shapeComments([comment], userId))[0];
+}
+
+/** Changes your own comment's text or anonymity. A new text marks it edited. */
+async function editComment(commentId, userId, { body, isAnonymous } = {}) {
+  const comment = await findOwnComment(commentId, userId);
+  const changes = {};
+  if (body !== undefined) {
+    const text = checkCommentBody(body);
+    if (text !== comment.body) {
+      changes.body = text;
+      changes.editedAt = new Date().toISOString();
+    }
+  }
+  checkAnonymous(isAnonymous);
+  if (isAnonymous !== undefined) changes.isAnonymous = isAnonymous;
+  if (body === undefined && isAnonymous === undefined) throw new AppError(400, "Nothing to change.");
+
+  const updated = Object.keys(changes).length ? await repository.updateComment(commentId, changes) : comment;
+  return (await shapeComments([updated], userId))[0];
+}
+
+/** Deletes your own comment. It is hidden, not removed from the database. */
+async function deleteComment(commentId, userId) {
+  const comment = await findOwnComment(commentId, userId);
+  await repository.updateComment(commentId, { deletedAt: new Date().toISOString() });
+  await recountComments(comment.ratingId);
+}
+
+/** Likes (1), dislikes (-1) or clears (0) the student's vote on a comment. */
+async function setCommentVote(commentId, userId, vote) {
+  checkVote(vote);
+  await findComment(commentId);
+  if (vote === 0) await repository.deleteCommentVote(commentId, userId);
+  else await repository.upsertCommentVote({ commentId, userId, vote, createdAt: new Date().toISOString() });
+
+  const counts = countVotes(await repository.getCommentVotesByCommentId(commentId));
+  const updated = await repository.updateComment(commentId, counts);
+  return (await shapeComments([updated], userId))[0];
+}
+
 module.exports = {
   computeOverallRating,
   computeCrowdRating,
@@ -357,7 +512,14 @@ module.exports = {
   getRatingVotesByUserId,
   addRatingUpvote,
   removeRatingUpvote,
+  setRatingVote,
   createFavorite,
   deleteFavorite,
   createSpotSuggestion,
+  getSpotSuggestions,
+  getComments,
+  addComment,
+  editComment,
+  deleteComment,
+  setCommentVote,
 };

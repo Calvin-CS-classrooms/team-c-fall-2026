@@ -14,9 +14,11 @@ import type {
   NoiseLevel,
   Rating,
   RatingChanges,
+  RatingComment,
   Space,
   SpotSuggestion,
   User,
+  Vote,
 } from '@/types';
 
 /** A space as the server sends it: no rating yet means no current noise level. */
@@ -79,6 +81,8 @@ export function deleteRating(id: number): Promise<void> {
 export interface RatingVote {
   ratingId: number;
   userId: number;
+  /** 1 like, -1 dislike; missing on older rows means a like. */
+  vote?: 1 | -1;
   createdAt: string;
 }
 
@@ -87,14 +91,58 @@ export function fetchMyRatingVotes(): Promise<RatingVote[]> {
   return authFetchJson<RatingVote[]>('/api/ratings/votes/mine');
 }
 
-/** Upvotes a rating via POST /api/ratings/:id/upvote; returns the rating with its new count. */
-export function upvoteRating(id: number): Promise<Rating> {
-  return authFetchJson<Rating>(`/api/ratings/${id}/upvote`, { method: 'POST' });
+/** Likes (1), dislikes (-1) or clears (0) your vote via PUT /api/ratings/:id/vote; returns the rating with its new counts. */
+export function setRatingVote(id: number, vote: Vote): Promise<Rating> {
+  return authFetchJson<Rating>(`/api/ratings/${id}/vote`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ vote }),
+  });
 }
 
-/** Removes your upvote via DELETE /api/ratings/:id/upvote; returns the rating with its new count. */
-export function removeRatingUpvote(id: number): Promise<Rating> {
-  return authFetchJson<Rating>(`/api/ratings/${id}/upvote`, { method: 'DELETE' });
+/** A rating's comments, oldest first, from GET /api/ratings/:id/comments. */
+export function fetchComments(ratingId: number): Promise<RatingComment[]> {
+  return authFetchJson<RatingComment[]>(`/api/ratings/${ratingId}/comments`);
+}
+
+/** Comments on a rating via POST /api/ratings/:id/comments. */
+export function postComment(ratingId: number, body: string, isAnonymous: boolean): Promise<RatingComment> {
+  return authFetchJson<RatingComment>(`/api/ratings/${ratingId}/comments`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ body, isAnonymous }),
+  });
+}
+
+/** Changes your comment via PATCH /api/comments/:id. */
+export function updateComment(
+  id: number,
+  changes: { body?: string; isAnonymous?: boolean },
+): Promise<RatingComment> {
+  return authFetchJson<RatingComment>(`/api/comments/${id}`, {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(changes),
+  });
+}
+
+/** Deletes your comment via DELETE /api/comments/:id. */
+export function deleteComment(id: number): Promise<void> {
+  return authFetchJson<void>(`/api/comments/${id}`, { method: 'DELETE' });
+}
+
+/** Likes, dislikes or clears your vote on a comment via PUT /api/comments/:id/vote. */
+export function setCommentVote(id: number, vote: Vote): Promise<RatingComment> {
+  return authFetchJson<RatingComment>(`/api/comments/${id}/vote`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ vote }),
+  });
+}
+
+/** Every spot suggestion, newest first, from GET /api/suggestions. */
+export function fetchSpotSuggestions(): Promise<SpotSuggestion[]> {
+  return fetchJson<SpotSuggestion[]>('/api/suggestions');
 }
 
 /** Fetches a student's favorites from GET /api/favorites/user/:userId. */

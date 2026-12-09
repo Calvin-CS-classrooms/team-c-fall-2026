@@ -36,7 +36,7 @@ function render(props: Partial<Parameters<typeof RatingHistoryRow>[0]> = {}) {
     renderer = create(
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
         <AppProvider>
-          <RatingHistoryRow rating={rating} name="Hekman Library 3rd Floor" onMarkHelpful={jest.fn()} {...props} />
+          <RatingHistoryRow rating={rating} name="Hekman Library 3rd Floor" onVote={jest.fn()} {...props} />
         </AppProvider>
       </SafeAreaProvider>,
     );

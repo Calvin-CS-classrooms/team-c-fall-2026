@@ -142,7 +142,7 @@ Example rating:
 
 `userId` is `null` when the author has deleted their account. `isAnonymous: true` means the app hides the author's name. `authorName` is the author's first name and last initial, added by the server to `GET /ratings` and `GET /ratings/space/:spaceId`; it is `null` for anonymous ratings and deleted accounts. Emails are never included.
 
-`numUpvotes` is the number of students who upvoted the rating (see [Rating upvotes](#rating-upvotes)). The app adds `hasUpvoted` to each rating it holds, from `GET /ratings/votes/mine`, so the Helpful button knows whether the signed-in student already voted; the server doesn't send it.
+`numUpvotes` is the number of likes, `numDownvotes` the number of dislikes and `numComments` the number of comments (see [Likes and dislikes](#likes-and-dislikes) and [Comments](#comments)). The app adds `myVote` (1, -1 or 0) to each rating it holds, from `GET /ratings/votes/mine`, so the like and dislike buttons show how the signed-in student voted; the server doesn't send it.
 
 ## Ratings: writing
 
@@ -154,17 +154,37 @@ Example rating:
 
 All three need a login. The rating's `userId` is the logged-in student; a `userId` in the body is ignored.
 
-### Rating upvotes
+### Likes and dislikes
 
 | Endpoint | Body | Returns |
 |---|---|---|
-| `GET /ratings/votes/mine` | none | `[{ "ratingId", "userId", "createdAt" }]`: the ratings the logged-in student has upvoted |
+| `PUT /ratings/:id/vote` | `{ "vote": 1 }` (like), `-1` (dislike) or `0` (remove your vote) | The rating with its new `numUpvotes` (likes) and `numDownvotes` (dislikes) |
+| `GET /ratings/votes/mine` | none | `[{ "ratingId", "userId", "vote", "createdAt" }]`: the logged-in student's votes |
+
+Both need a login. Each student has at most one vote per rating, including their own: liking a rating you disliked switches your vote. A vote other than 1, -1 or 0 gives `400`; an unknown rating gives `404`. The counts are recounted from the `ratingVotes` rows after every change.
+
+### Rating upvotes (older)
+
+These still work, and count as likes:
+
+| Endpoint | Body | Returns |
+|---|---|---|
 | `POST /ratings/:id/upvote` | none | The rating with its new `numUpvotes` |
 | `DELETE /ratings/:id/upvote` | none | The rating with its new `numUpvotes` |
 
 All three need a login. Any student may upvote any rating, **including their own**, but only once per rating: the `ratingVotes` table's composite primary key (`ratingId`, `userId`) enforces it. A second `POST` gives `409` `{ "error": "You already upvoted this rating." }`, and a `DELETE` when you hadn't upvoted gives `409` `{ "error": "You haven't upvoted this rating." }`. An unknown rating gives `404`.
 
-`numUpvotes` is the number of rows in `ratingVotes` for that rating; the server recounts it after every change rather than incrementing blindly. The app shows the Helpful button on every rating (your own history, a space's reviews, and the live-feed pop-up), filled in when you have upvoted it, and tapping it again removes your upvote.
+### Comments
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /ratings/:id/comments` | none | The rating's comments, oldest first |
+| `POST /ratings/:id/comments` | `{ "body", "isAnonymous"? }` | `201` with the new comment |
+| `PATCH /comments/:id` | `{ "body"?, "isAnonymous"? }` | The changed comment. Your own comments only (`403` otherwise). A new `body` sets `editedAt` |
+| `DELETE /comments/:id` | none | `204`. Your own comments only. The comment is hidden (its `deletedAt` is set), not removed |
+| `PUT /comments/:id/vote` | `{ "vote": 1 }`, `-1` or `0` | The comment with its new counts |
+
+All need a login. A comment is `{ "id", "ratingId", "userId", "body", "isAnonymous", "createdAt", "editedAt", "numUpvotes", "numDownvotes", "authorName", "isMine", "myVote" }`. `authorName` is `null` for anonymous comments, and `userId` is `null` for anonymous comments by someone else. `body` is 1 to 500 characters (`400` otherwise).
 
 ### Rating validation
 
@@ -260,6 +280,8 @@ These validation rules are covered by automated REST endpoint tests in `server/t
 | `DELETE /favorites/:userId/:spaceId` | none | `204`. `:userId` must be the logged-in student (`403` otherwise) |
 
 ## Suggestions
+
+`GET /suggestions` lists every suggestion, newest first.
 
 `POST /suggestions` saves a space suggestion from the logged-in student:
 

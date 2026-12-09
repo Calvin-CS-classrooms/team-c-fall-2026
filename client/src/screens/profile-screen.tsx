@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,6 +9,7 @@ import { AppHeader } from '@/components/app-header';
 import { FavoriteSpotRow } from '@/components/favorite-spot-row';
 import { PressableScale } from '@/components/pressable-scale';
 import { ProfileCard } from '@/components/profile-card';
+import { RatingSheetHost } from '@/components/rating-sheet-host';
 import { RatingHistoryRow } from '@/components/rating-history-row';
 import { SettingToggleRow } from '@/components/setting-toggle-row';
 import { Colors } from '@/constants/colors';
@@ -39,11 +40,13 @@ export function ProfileScreen() {
     spaces,
     locations,
     ratings,
-    markHelpful,
+    voteOnRating,
     deleteRating,
     editRating,
   } = useAppData();
   const router = useRouter();
+  // The rating whose comments are open, or null.
+  const [openRatingId, setOpenRatingId] = useState<number | null>(null);
   // Pinned spaces under the building they're in.
   const favoriteBuildings = useMemo(
     () => groupFavoritesByBuilding(favorites, spaces, locations),
@@ -168,7 +171,8 @@ export function ProfileScreen() {
                   key={rating.id}
                   rating={rating}
                   name={placeName(rating.spaceId)}
-                  onMarkHelpful={() => markHelpful(rating.id)}
+                  onVote={(vote) => voteOnRating(rating.id, vote)}
+                  onOpenComments={() => setOpenRatingId(rating.id)}
                   onDelete={() => deleteRating(rating.id)}
                   onEdit={(changes) => editRating(rating.id, changes)}
                 />
@@ -187,6 +191,7 @@ export function ProfileScreen() {
           ) : null}
         </View>
       </ScrollView>
+      <RatingSheetHost ratingId={openRatingId} onClose={() => setOpenRatingId(null)} />
     </SafeAreaView>
   );
 }
