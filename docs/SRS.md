@@ -409,7 +409,7 @@ These user stories describe the main features from the student's point of view. 
 
 ## US-15: Multi-Category Location Sorting
 
-**User Story:** As a user, I can sort locations by multiple categories like "now open", "quiet spots", or "trending".
+**User Story:** As a user, I can sort locations by multiple categories such as "now open", "quiet spots", or "trending".
 
 **Acceptance Criteria:**
 - A user can select from predefined filter/sort options, including "now open", "quiet spots", and "trending", on the location discovery screen.
@@ -418,15 +418,57 @@ These user stories describe the main features from the student's point of view. 
 
 ---
 
+## US-16: Per-rating Anonymity
+
+**User Story:** As a Calvin student, I can choose for each rating whether it is anonymous and change it later.
+
+**Acceptance Criteria:**
+- When making a rating, a toggle is available to mark the current rating as anonymous.
+- When submitting a rating with the anonymous toggle enabled via the rating form, that rating will be submitted anonymously.
+- Ratings made with the toggle disabled (and the overall anonymity setting disabled) will not be submitted as anonymous ratings.
+
+---
+
+## US-17: Rating a Space from its Location
+
+**User Story:** As a Calvin student, I can rate a specific floor or area directly from its location's page.
+
+**Acceptance Criteria:**
+- Each space card on a location's page has a "Rate this space" button that opens Your Ratings with that building and floor selected.
+- The rating form picks a building first, then a floor or area.
+
+---
+
+## US-18: Location-derived Rate Space Suggestion
+
+**User Story:** As a Calvin student, I can easily rate the location I am in by being prompted with a "rate your location" widget.
+
+**Acceptance Criteria:**
+- The app shows an option to allow it to detect the device's location.
+- If enabled, a prompt is shown on the home screen asking the user to rate their current location.
+- If the user is not in a space, the prompt says so.
+
+---
+
+## US-19: Activity Feed Section
+
+**User Story:** As a user, I can see the activity feed of locations in order to gain insight into general campus location ratings.
+
+**Acceptance Criteria:**
+- An activity feed section is displayed on the home screen, showing the latest ratings from other students.
+- The user can tap a rating to see information about it and go to the space being rated.
+
+---
+
 # Current Prototype Goal
 
-The team's current goal is to create an `implementation` prototype version that implements more user stories, updates the RESTful API, and designs and implements a relational database. 
+The team's current goal is to create an `implementation` prototype version that implements more user stories, updates the RESTful API, and designs and implements a relational database.
 
 This prototype should:
 
-- Implement Supabase database.
+- Implement the Supabase database.
 - Create a relationship between the database and server.
-- Implement as many more user stories as time allows.
+- Implement as many additional user stories as time allows.
 
 This prototype does not need to contain every feature described in this SRS.
 
