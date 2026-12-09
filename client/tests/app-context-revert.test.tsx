@@ -17,9 +17,12 @@ jest.mock('@/services/auth-api', () => jest.requireActual('./support/fake-auth-a
 jest.mock('@/services/campus-api', () => ({
   fetchFavorites: jest.fn(),
   fetchRatings: jest.fn(() => Promise.resolve([])),
+  fetchMyRatingVotes: jest.fn(() => Promise.resolve([])),
   updateRating: jest.fn(),
   submitRating: jest.fn(),
   deleteRating: jest.fn(),
+  upvoteRating: jest.fn(),
+  removeRatingUpvote: jest.fn(),
   createFavorite: jest.fn(),
   deleteFavorite: jest.fn(),
   createSpotSuggestion: jest.fn(),

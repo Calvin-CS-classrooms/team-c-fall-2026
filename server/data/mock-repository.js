@@ -260,6 +260,41 @@ async function deleteRating(id) {
   if (index !== -1) ratings.splice(index, 1);
 }
 
+// --- Rating votes (mock) ---------------------------------------------------
+
+const ratingVotes = [];
+
+async function getRatingVotesByRatingId(ratingId) {
+  await delay();
+  return ratingVotes.filter((vote) => String(vote.ratingId) === String(ratingId));
+}
+
+async function getRatingVotesByUserId(userId) {
+  await delay();
+  return ratingVotes.filter((vote) => String(vote.userId) === String(userId));
+}
+
+async function createRatingVote(vote) {
+  await delay();
+  const exists = ratingVotes.some(
+    (existing) => String(existing.ratingId) === String(vote.ratingId) && String(existing.userId) === String(vote.userId),
+  );
+  if (exists) return { vote: null, duplicate: true };
+  const next = { ...vote, createdAt: vote.createdAt ?? new Date().toISOString() };
+  ratingVotes.push(next);
+  return { vote: next, duplicate: false };
+}
+
+async function deleteRatingVote(ratingId, userId) {
+  await delay();
+  const index = ratingVotes.findIndex(
+    (vote) => String(vote.ratingId) === String(ratingId) && String(vote.userId) === String(userId),
+  );
+  if (index === -1) return 0;
+  ratingVotes.splice(index, 1);
+  return 1;
+}
+
 async function createFavorite(favorite) {
   await delay();
   favorites.push(favorite);
@@ -317,6 +352,10 @@ module.exports = {
   getRatingById,
   updateRating,
   deleteRating,
+  getRatingVotesByRatingId,
+  getRatingVotesByUserId,
+  createRatingVote,
+  deleteRatingVote,
   createFavorite,
   deleteFavorite,
   createSpotSuggestion,

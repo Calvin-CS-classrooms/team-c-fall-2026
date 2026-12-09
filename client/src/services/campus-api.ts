@@ -75,6 +75,28 @@ export function deleteRating(id: number): Promise<void> {
   return authFetchJson<void>(`/api/ratings/${id}`, { method: 'DELETE' });
 }
 
+/** One row of the ratingVotes table: a student's upvote on a rating. */
+export interface RatingVote {
+  ratingId: number;
+  userId: number;
+  createdAt: string;
+}
+
+/** Fetches the rating ids the logged-in student has upvoted via GET /api/ratings/votes/mine. */
+export function fetchMyRatingVotes(): Promise<RatingVote[]> {
+  return authFetchJson<RatingVote[]>('/api/ratings/votes/mine');
+}
+
+/** Upvotes a rating via POST /api/ratings/:id/upvote; returns the rating with its new count. */
+export function upvoteRating(id: number): Promise<Rating> {
+  return authFetchJson<Rating>(`/api/ratings/${id}/upvote`, { method: 'POST' });
+}
+
+/** Removes your upvote via DELETE /api/ratings/:id/upvote; returns the rating with its new count. */
+export function removeRatingUpvote(id: number): Promise<Rating> {
+  return authFetchJson<Rating>(`/api/ratings/${id}/upvote`, { method: 'DELETE' });
+}
+
 /** Fetches a student's favorites from GET /api/favorites/user/:userId. */
 export function fetchFavorites(userId: number): Promise<Favorites[]> {
   return fetchJson<Favorites[]>(`/api/favorites/user/${userId}`);

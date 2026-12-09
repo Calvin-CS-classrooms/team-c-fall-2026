@@ -22,10 +22,13 @@ import {
   deleteFavorite,
   deleteRating as deleteServerRating,
   fetchFavorites,
+  fetchMyRatingVotes,
   fetchRatings,
+  removeRatingUpvote,
   submitRating,
   updateRating,
   updateUser,
+  upvoteRating,
 } from '@/services/campus-api';
 import type {
   AppSettings,
@@ -78,6 +81,10 @@ interface AppContextValue {
   spaces: Space[];
   ratings: Rating[];
   addRating: (input: NewRatingInput) => void;
+  /**
+   * Upvotes a rating, or removes your upvote if you already gave one. Any
+   * rating can be upvoted, including your own, but only once per student.
+   */
   markHelpful: (id: number) => void;
   deleteRating: (id: number) => void;
   /** Change one of your own ratings (any field but the space). */
@@ -152,6 +159,10 @@ export function nameFromEmail(email: string): string {
 export function AppProvider({ children, serverAvailable = false }: PropsWithChildren & { serverAvailable?: boolean }) {
   const [account, setAccount] = useState<User | null>(null);
   const [ratings, setRatings] = useState<Rating[]>(initialRatings);
+  // The rating ids the signed-in student has upvoted. Kept apart from the
+  // ratings so a refresh from the server (which doesn't know who is asking)
+  // doesn't lose them.
+  const [upvotedIds, setUpvotedIds] = useState<number[]>([]);
   // The ratings as loaded, kept so live metrics can tell what changed since.
   const [loadedRatings] = useState<Rating[]>(initialRatings);
   // Next id for a locally created rating. Read from initialRatings at mount, not
@@ -192,6 +203,9 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
         fetchFavorites(user.id)
           .then(setFavorites)
           .catch((error) => console.warn('Failed to load favorites from server:', error));
+        fetchMyRatingVotes()
+          .then((votes) => setUpvotedIds(votes.map((vote) => vote.ratingId)))
+          .catch((error) => console.warn('Failed to load your upvotes from server:', error));
       }
     },
     [serverAvailable],
@@ -221,6 +235,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
   const logOut = useCallback(() => {
     setAuthSession(null);
     setAccount(null);
+    setUpvotedIds([]);
   }, []);
 
   // When the session can't be renewed, log out and say why.
@@ -252,6 +267,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
     );
     setFavorites([]);
     setSettings(DEFAULT_SETTINGS);
+    setUpvotedIds([]);
     setAuthSession(null);
     setAccount(null);
   }, [account]);
@@ -324,12 +340,50 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
     [account, settings.anonymousMode, serverAvailable, showSuccess],
   );
 
-  // Increments the helpful count on the matching rating.
-  const markHelpful = useCallback((id: number) => {
-    setRatings((prev) =>
-      prev.map((rating) => (rating.id === id ? { ...rating, numUpvotes: rating.numUpvotes + 1 } : rating)),
-    );
-  }, []);
+  // Upvotes a rating, or removes your upvote if you already gave one. The
+  // local state updates immediately (assume it worked); if the server sync
+  // fails, the count and your vote are changed back and the user is notified.
+  // Any rating can be upvoted, including your own, but only once per student.
+  const markHelpful = useCallback(
+    (id: number) => {
+      if (!account) return;
+      const previous = ratings.find((rating) => rating.id === id);
+      if (!previous) return;
+      const wasUpvoted = upvotedIds.includes(id);
+
+      setUpvotedIds((prev) => (wasUpvoted ? prev.filter((ratingId) => ratingId !== id) : [...prev, id]));
+      setRatings((prev) =>
+        prev.map((rating) =>
+          rating.id === id
+            ? { ...rating, numUpvotes: Math.max(0, rating.numUpvotes + (wasUpvoted ? -1 : 1)) }
+            : rating,
+        ),
+      );
+
+      if (serverAvailable) {
+        const request = wasUpvoted ? removeRatingUpvote(id) : upvoteRating(id);
+        request
+          .then((saved) => {
+            // Trust the server's count, which is the number of vote rows.
+            if (saved?.id !== id) return;
+            setRatings((prev) =>
+              prev.map((rating) => (rating.id === id ? { ...rating, numUpvotes: saved.numUpvotes } : rating)),
+            );
+          })
+          .catch((error) => {
+            setUpvotedIds((prev) => (wasUpvoted ? [...prev, id] : prev.filter((ratingId) => ratingId !== id)));
+            setRatings((prev) => prev.map((rating) => (rating.id === id ? previous : rating)));
+            setServerError(
+              wasUpvoted
+                ? 'Your upvote could not be removed. Please try again.'
+                : 'Your upvote could not be saved. Please try again.',
+            );
+            console.warn('Failed to sync rating upvote to server:', error);
+          });
+      }
+    },
+    [account, ratings, upvotedIds, serverAvailable],
+  );
 
   // Edits one of the signed-in student's ratings. The local state updates
   // immediately; the server's saved copy replaces it when it arrives, and if
@@ -490,6 +544,13 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
   // added or deleted since the app loaded (see utils/live-metrics.ts).
   const spaces = useMemo(() => withLiveMetrics(baseSpaces, loadedRatings, ratings), [loadedRatings, ratings]);
 
+  // The ratings as the screens see them: each carries whether the signed-in
+  // student has upvoted it, so the Helpful button can show its state.
+  const ratingsWithVotes = useMemo(
+    () => ratings.map((rating) => ({ ...rating, hasUpvoted: upvotedIds.includes(rating.id) })),
+    [ratings, upvotedIds],
+  );
+
   // Adds the space to favorites if absent, or removes it if already present.
   // The local state updates immediately (assume it worked); if the server sync
   // fails, the change is reverted and the user is notified.
@@ -591,7 +652,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       finalizeAccountDeletion,
       locations,
       spaces,
-      ratings,
+      ratings: ratingsWithVotes,
       addRating,
       markHelpful,
       deleteRating,
@@ -624,7 +685,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       finalizeAccountDeletion,
       locations,
       spaces,
-      ratings,
+      ratingsWithVotes,
       addRating,
       markHelpful,
       deleteRating,

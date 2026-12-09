@@ -292,6 +292,50 @@ async function deleteRating(id) {
   if (error) throw error;
 }
 
+// --- Rating votes ----------------------------------------------------------
+
+/** Every vote row for one rating, so the service can count them. */
+async function getRatingVotesByRatingId(ratingId) {
+  const { data, error } = await supabase.from("ratingVotes").select("*").eq("ratingId", ratingId);
+  if (error) throw error;
+  return data;
+}
+
+/** The rating ids one student has upvoted, for marking ratings as upvoted. */
+async function getRatingVotesByUserId(userId) {
+  const { data, error } = await supabase.from("ratingVotes").select("*").eq("userId", userId);
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Adds one student's upvote on a rating. The composite primary key refuses a
+ * second row for the same pair, so a duplicate is reported as `duplicate`.
+ *
+ * @returns {Promise<{ vote: object|null, duplicate: boolean }>}
+ */
+async function createRatingVote(vote) {
+  const { data, error } = await supabase.from("ratingVotes").insert(vote).select().maybeSingle();
+  if (error) {
+    // 23505 is Postgres' unique_violation: this student already upvoted it.
+    if (error.code === "23505") return { vote: null, duplicate: true };
+    throw error;
+  }
+  return { vote: data, duplicate: false };
+}
+
+/** Removes one student's upvote. Returns how many rows were deleted (0 or 1). */
+async function deleteRatingVote(ratingId, userId) {
+  const { data, error } = await supabase
+    .from("ratingVotes")
+    .delete()
+    .eq("ratingId", ratingId)
+    .eq("userId", userId)
+    .select();
+  if (error) throw error;
+  return data?.length ?? 0;
+}
+
 async function createFavorite(favorite) {
   const { data, error } = await supabase.from("favorites").insert(favorite).select().maybeSingle();
   if (error) throw error;
@@ -349,6 +393,10 @@ module.exports = {
   getRatingById,
   updateRating,
   deleteRating,
+  getRatingVotesByRatingId,
+  getRatingVotesByUserId,
+  createRatingVote,
+  deleteRatingVote,
   createFavorite,
   deleteFavorite,
   createSpotSuggestion,

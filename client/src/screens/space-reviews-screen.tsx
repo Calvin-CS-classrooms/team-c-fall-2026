@@ -25,7 +25,7 @@ export function SpaceReviewsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const spaceId = Number(id);
-  const { spaces, locations, ratings, account } = useAppData();
+  const { spaces, locations, ratings, account, markHelpful } = useAppData();
   // The clock the "5 min ago" labels count from, read once when the page opens.
   const [now] = useState(() => Date.now());
 
@@ -76,6 +76,7 @@ export function SpaceReviewsScreen() {
               rating={rating}
               author={ratingAuthorLabel(rating, { currentUserId: account?.id, findUser: getUserById })}
               minutesAgo={Math.max(0, Math.floor((now - new Date(rating.createdAt).getTime()) / 60000))}
+              onUpvote={account ? () => markHelpful(rating.id) : undefined}
             />
           ))}
           {reviews.length === 0 ? (

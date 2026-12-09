@@ -106,8 +106,19 @@ export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onEdit
         {rating.editedAt ? <Text style={styles.meta}>· Edited</Text> : null}
       </View>
 
-      <PressableScale style={styles.helpfulButton} onPress={onMarkHelpful}>
-        <Ionicons name="thumbs-up-outline" size={14} color={Colors.maroon} />
+      <PressableScale
+        style={[styles.helpfulButton, rating.hasUpvoted && styles.helpfulButtonActive]}
+        onPress={onMarkHelpful}
+        accessibilityRole="button"
+        accessibilityLabel={
+          rating.hasUpvoted ? `Remove your upvote from ${name}` : `Upvote the rating for ${name}`
+        }
+        accessibilityState={{ selected: Boolean(rating.hasUpvoted) }}>
+        <Ionicons
+          name={rating.hasUpvoted ? 'thumbs-up' : 'thumbs-up-outline'}
+          size={14}
+          color={Colors.maroon}
+        />
         <Text style={styles.helpfulText}>Helpful ({rating.numUpvotes})</Text>
       </PressableScale>
     </View>
@@ -172,6 +183,10 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
     marginTop: 4,
+  },
+  helpfulButtonActive: {
+    borderWidth: 1,
+    borderColor: Colors.maroon,
   },
   helpfulText: {
     fontFamily: Typography.semiBold,
