@@ -27,6 +27,7 @@ The running server always uses Supabase. The mock repository returns the same ro
 | `400` | A request contains invalid input, such as an invalid rating ID, space ID, star rating, crowd rating, noise level, description type, or anonymous flag | `{ "error": "<validation message>" }` |
 | `401` | A write without a valid access token, a wrong password, or an expired session | `{ "error": "Please log in first." }` |
 | `403` | Changing another student's rating, favorite or account, or logging in before confirming the email | `{ "error": "You can only change your own ratings." }` |
+| `409` | Upvoting a rating twice, or removing an upvote you never gave | `{ "error": "You already upvoted this rating." }` |
 | `404` | A single resource (`/locations/:id`, `/spaces/:id`) does not exist, or the path is unknown | `{ "error": "Location not found" }` / `{ "error": "Space not found" }` |
 | `500` | An unexpected server or database error occurs | `{ "error": "<database error message>" }` |
 
@@ -141,6 +142,8 @@ Example rating:
 
 `userId` is `null` when the author has deleted their account. `isAnonymous: true` means the app hides the author's name. `authorName` is the author's first name and last initial, added by the server to `GET /ratings` and `GET /ratings/space/:spaceId`; it is `null` for anonymous ratings and deleted accounts. Emails are never included.
 
+`numUpvotes` is the number of students who upvoted the rating (see [Rating upvotes](#rating-upvotes)). The app adds `hasUpvoted` to each rating it holds, from `GET /ratings/votes/mine`, so the Helpful button knows whether the signed-in student already voted; the server doesn't send it.
+
 ## Ratings: writing
 
 | Endpoint | Body | Returns |
@@ -150,6 +153,18 @@ Example rating:
 | `DELETE /ratings/:id` | none | `204`. Your own ratings only (`403` otherwise, `404` if it doesn't exist) |
 
 All three need a login. The rating's `userId` is the logged-in student; a `userId` in the body is ignored.
+
+### Rating upvotes
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /ratings/votes/mine` | none | `[{ "ratingId", "userId", "createdAt" }]`: the ratings the logged-in student has upvoted |
+| `POST /ratings/:id/upvote` | none | The rating with its new `numUpvotes` |
+| `DELETE /ratings/:id/upvote` | none | The rating with its new `numUpvotes` |
+
+All three need a login. Any student may upvote any rating, **including their own**, but only once per rating: the `ratingVotes` table's composite primary key (`ratingId`, `userId`) enforces it. A second `POST` gives `409` `{ "error": "You already upvoted this rating." }`, and a `DELETE` when you hadn't upvoted gives `409` `{ "error": "You haven't upvoted this rating." }`. An unknown rating gives `404`.
+
+`numUpvotes` is the number of rows in `ratingVotes` for that rating; the server recounts it after every change rather than incrementing blindly. The app shows the Helpful button on every rating (your own history, a space's reviews, and the live-feed pop-up), filled in when you have upvoted it, and tapping it again removes your upvote.
 
 ### Rating validation
 

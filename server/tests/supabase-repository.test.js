@@ -209,4 +209,116 @@ describe("Supabase repository", () => {
     await expect(repository.getAllLocations()).rejects.toThrow("db down");
   });
 
+  test("getRatingVotesByRatingId filters the ratingVotes table by ratingId", async () => {
+    const recorded = stubQuery({ data: [{ ratingId: 9, userId: 2 }] });
+    const result = await repository.getRatingVotesByRatingId(9);
+
+    expect(recorded.table).toBe("ratingVotes");
+    expect(recorded.eqColumn).toBe("ratingId");
+    expect(recorded.eqValue).toBe(9);
+    expect(result).toEqual([{ ratingId: 9, userId: 2 }]);
+  });
+
+  test("getRatingVotesByUserId filters the ratingVotes table by userId", async () => {
+    const recorded = stubQuery({ data: [{ ratingId: 9, userId: 2 }] });
+    const result = await repository.getRatingVotesByUserId(2);
+
+    expect(recorded.table).toBe("ratingVotes");
+    expect(recorded.eqColumn).toBe("userId");
+    expect(recorded.eqValue).toBe(2);
+    expect(result).toEqual([{ ratingId: 9, userId: 2 }]);
+  });
+
+  test("createRatingVote inserts into ratingVotes and returns the row", async () => {
+    const recorded = { table: null, inserted: null };
+    fakeClient.from = (table) => {
+      recorded.table = table;
+      return {
+        insert: (row) => {
+          recorded.inserted = row;
+          return {
+            select: () => ({
+              maybeSingle: () => ({
+                then: (resolve) => resolve({ data: { ...row, createdAt: "2026-12-08T12:00:00Z" }, error: null }),
+              }),
+            }),
+          };
+        },
+      };
+    };
+
+    const result = await repository.createRatingVote({ ratingId: 9, userId: 2 });
+
+    expect(recorded.table).toBe("ratingVotes");
+    expect(recorded.inserted).toEqual({ ratingId: 9, userId: 2 });
+    expect(result).toEqual({
+      vote: { ratingId: 9, userId: 2, createdAt: "2026-12-08T12:00:00Z" },
+      duplicate: false,
+    });
+  });
+
+  test("createRatingVote reports a duplicate instead of throwing", async () => {
+    fakeClient.from = () => ({
+      insert: () => ({
+        select: () => ({
+          maybeSingle: () => ({
+            then: (resolve) => resolve({ data: null, error: { code: "23505", message: "duplicate key" } }),
+          }),
+        }),
+      }),
+    });
+
+    await expect(repository.createRatingVote({ ratingId: 9, userId: 2 })).resolves.toEqual({
+      vote: null,
+      duplicate: true,
+    });
+  });
+
+  test("createRatingVote still throws other database errors", async () => {
+    fakeClient.from = () => ({
+      insert: () => ({
+        select: () => ({
+          maybeSingle: () => ({
+            then: (resolve) => resolve({ data: null, error: { code: "23503", message: "fk violation" } }),
+          }),
+        }),
+      }),
+    });
+
+    await expect(repository.createRatingVote({ ratingId: 9, userId: 2 })).rejects.toMatchObject({
+      code: "23503",
+    });
+  });
+
+  test("deleteRatingVote deletes by ratingId and userId and reports the count", async () => {
+    const recorded = { table: null, filters: [] };
+    fakeClient.from = (table) => {
+      recorded.table = table;
+      return {
+        delete: () => ({
+          eq: (column, value) => {
+            recorded.filters.push([column, value]);
+            return {
+              eq: (column2, value2) => {
+                recorded.filters.push([column2, value2]);
+                return {
+                  select: () => ({ then: (resolve) => resolve({ data: [{ ratingId: 9, userId: 2 }], error: null }) }),
+                };
+              },
+            };
+          },
+        }),
+      };
+    };
+
+    const deleted = await repository.deleteRatingVote(9, 2);
+
+    expect(recorded.table).toBe("ratingVotes");
+    expect(recorded.filters).toEqual([
+      ["ratingId", 9],
+      ["userId", 2],
+    ]);
+    expect(deleted).toBe(1);
+  });
+
 });

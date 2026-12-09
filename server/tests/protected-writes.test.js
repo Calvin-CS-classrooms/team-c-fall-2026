@@ -22,6 +22,9 @@ describe("without a token", () => {
     ["POST /api/ratings", (r) => r.post("/api/ratings").send(rating)],
     ["PATCH /api/ratings/1", (r) => r.patch("/api/ratings/1").send({ isAnonymous: true })],
     ["DELETE /api/ratings/1", (r) => r.delete("/api/ratings/1")],
+    ["POST /api/ratings/1/upvote", (r) => r.post("/api/ratings/1/upvote")],
+    ["DELETE /api/ratings/1/upvote", (r) => r.delete("/api/ratings/1/upvote")],
+    ["GET /api/ratings/votes/mine", (r) => r.get("/api/ratings/votes/mine")],
     ["POST /api/favorites", (r) => r.post("/api/favorites").send({ spaceId: 6 })],
     ["DELETE /api/favorites/1/6", (r) => r.delete("/api/favorites/1/6")],
     ["POST /api/suggestions", (r) => r.post("/api/suggestions").send({ locationId: 1, name: "Nook", type: "addition" })],
@@ -198,6 +201,123 @@ describe("ratings", () => {
     const response = await request(app).delete("/api/ratings/99999").set("Authorization", alice.auth);
 
     expect(response.statusCode).toBe(404);
+  });
+
+});
+
+describe("rating upvotes", () => {
+
+  // A fresh rating owned by Alice, so each test starts from zero upvotes.
+  async function createRating() {
+    const { body } = await request(app).post("/api/ratings").set("Authorization", alice.auth).send(rating);
+    return body;
+  }
+
+  test("POST upvotes another student's rating and returns the new count", async () => {
+    const created = await createRating();
+
+    const response = await request(app)
+      .post(`/api/ratings/${created.id}/upvote`)
+      .set("Authorization", bob.auth);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({ id: created.id, numUpvotes: 1 });
+  });
+
+  test("POST lets a student upvote their own rating", async () => {
+    const created = await createRating();
+
+    const response = await request(app)
+      .post(`/api/ratings/${created.id}/upvote`)
+      .set("Authorization", alice.auth);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.numUpvotes).toBe(1);
+  });
+
+  test("POST refuses a second upvote from the same student with 409", async () => {
+    const created = await createRating();
+    await request(app).post(`/api/ratings/${created.id}/upvote`).set("Authorization", bob.auth);
+
+    const response = await request(app)
+      .post(`/api/ratings/${created.id}/upvote`)
+      .set("Authorization", bob.auth);
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body.error).toMatch(/already upvoted/i);
+  });
+
+  test("POST counts upvotes from different students", async () => {
+    const created = await createRating();
+    await request(app).post(`/api/ratings/${created.id}/upvote`).set("Authorization", alice.auth);
+    const response = await request(app)
+      .post(`/api/ratings/${created.id}/upvote`)
+      .set("Authorization", bob.auth);
+
+    expect(response.body.numUpvotes).toBe(2);
+  });
+
+  test("POST returns 404 for a rating that doesn't exist", async () => {
+    const response = await request(app).post("/api/ratings/99999/upvote").set("Authorization", alice.auth);
+
+    expect(response.statusCode).toBe(404);
+  });
+
+  test("POST rejects a non-numeric rating id", async () => {
+    const response = await request(app).post("/api/ratings/abc/upvote").set("Authorization", alice.auth);
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  test("DELETE removes your upvote and returns the new count", async () => {
+    const created = await createRating();
+    await request(app).post(`/api/ratings/${created.id}/upvote`).set("Authorization", bob.auth);
+
+    const response = await request(app)
+      .delete(`/api/ratings/${created.id}/upvote`)
+      .set("Authorization", bob.auth);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.numUpvotes).toBe(0);
+  });
+
+  test("DELETE refuses when you hadn't upvoted it", async () => {
+    const created = await createRating();
+
+    const response = await request(app)
+      .delete(`/api/ratings/${created.id}/upvote`)
+      .set("Authorization", bob.auth);
+
+    expect(response.statusCode).toBe(409);
+  });
+
+  test("DELETE only removes your own upvote", async () => {
+    const created = await createRating();
+    await request(app).post(`/api/ratings/${created.id}/upvote`).set("Authorization", alice.auth);
+    await request(app).post(`/api/ratings/${created.id}/upvote`).set("Authorization", bob.auth);
+
+    const response = await request(app)
+      .delete(`/api/ratings/${created.id}/upvote`)
+      .set("Authorization", bob.auth);
+
+    expect(response.body.numUpvotes).toBe(1);
+  });
+
+  test("GET /votes/mine lists only the token student's upvotes", async () => {
+    const created = await createRating();
+    await request(app).post(`/api/ratings/${created.id}/upvote`).set("Authorization", bob.auth);
+
+    const mine = await request(app).get("/api/ratings/votes/mine").set("Authorization", bob.auth);
+    const alices = await request(app).get("/api/ratings/votes/mine").set("Authorization", alice.auth);
+
+    expect(mine.statusCode).toBe(200);
+    // The mock data layer keeps votes for the whole file, so earlier tests may
+    // have left Bob's votes behind; this rating must be among them.
+    expect(mine.body).toEqual(
+      expect.arrayContaining([expect.objectContaining({ ratingId: created.id, userId: bob.user.id })]),
+    );
+    expect(mine.body.every((vote) => vote.userId === bob.user.id)).toBe(true);
+    expect(alices.body.some((vote) => vote.ratingId === created.id)).toBe(false);
   });
 
 });

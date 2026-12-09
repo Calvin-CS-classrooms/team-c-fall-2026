@@ -26,7 +26,13 @@ jest.mock("../data", () => ({
   getUserNamesByIds: jest.fn(),
   updateUser: jest.fn(),
   createRating: jest.fn(),
+  getRatingById: jest.fn(),
+  updateRating: jest.fn(),
   deleteRating: jest.fn(),
+  getRatingVotesByRatingId: jest.fn(),
+  getRatingVotesByUserId: jest.fn(),
+  createRatingVote: jest.fn(),
+  deleteRatingVote: jest.fn(),
   createFavorite: jest.fn(),
   deleteFavorite: jest.fn(),
   createSpotSuggestion: jest.fn(),
@@ -446,6 +452,90 @@ describe("write operations", () => {
     repository[fn].mockRejectedValue(new Error("insert or delete failed"));
 
     await expect(service[fn](...args)).rejects.toThrow("insert or delete failed");
+  });
+
+});
+
+describe("rating upvotes", () => {
+
+  const rating = { id: 9, userId: 1, spaceId: 6, numUpvotes: 0 };
+
+  test("adds a vote row and recounts the rating's upvotes", async () => {
+    repository.getRatingById.mockResolvedValue(rating);
+    repository.createRatingVote.mockResolvedValue({ vote: { ratingId: 9, userId: 2 }, duplicate: false });
+    repository.getRatingVotesByRatingId.mockResolvedValue([{ ratingId: 9, userId: 2 }]);
+    repository.updateRating.mockResolvedValue({ ...rating, numUpvotes: 1 });
+
+    const result = await service.addRatingUpvote(9, 2);
+
+    expect(repository.createRatingVote).toHaveBeenCalledWith(
+      expect.objectContaining({ ratingId: 9, userId: 2 }),
+    );
+    expect(repository.updateRating).toHaveBeenCalledWith(9, { numUpvotes: 1 });
+    expect(result.numUpvotes).toBe(1);
+  });
+
+  test("lets a student upvote their own rating", async () => {
+    repository.getRatingById.mockResolvedValue(rating);
+    repository.createRatingVote.mockResolvedValue({ vote: { ratingId: 9, userId: 1 }, duplicate: false });
+    repository.getRatingVotesByRatingId.mockResolvedValue([{ ratingId: 9, userId: 1 }]);
+    repository.updateRating.mockResolvedValue({ ...rating, numUpvotes: 1 });
+
+    await expect(service.addRatingUpvote(9, 1)).resolves.toMatchObject({ numUpvotes: 1 });
+  });
+
+  test("refuses a second upvote from the same student with 409", async () => {
+    repository.getRatingById.mockResolvedValue(rating);
+    repository.createRatingVote.mockResolvedValue({ vote: null, duplicate: true });
+
+    await expect(service.addRatingUpvote(9, 2)).rejects.toMatchObject({
+      name: "AppError",
+      status: 409,
+    });
+    expect(repository.updateRating).not.toHaveBeenCalled();
+  });
+
+  test("returns 404 for an unknown rating", async () => {
+    repository.getRatingById.mockResolvedValue(null);
+
+    await expect(service.addRatingUpvote(999, 2)).rejects.toMatchObject({ status: 404 });
+    expect(repository.createRatingVote).not.toHaveBeenCalled();
+  });
+
+  test("removes a vote row and recounts the rating's upvotes", async () => {
+    repository.getRatingById.mockResolvedValue({ ...rating, numUpvotes: 1 });
+    repository.deleteRatingVote.mockResolvedValue(1);
+    repository.getRatingVotesByRatingId.mockResolvedValue([]);
+    repository.updateRating.mockResolvedValue({ ...rating, numUpvotes: 0 });
+
+    const result = await service.removeRatingUpvote(9, 2);
+
+    expect(repository.deleteRatingVote).toHaveBeenCalledWith(9, 2);
+    expect(repository.updateRating).toHaveBeenCalledWith(9, { numUpvotes: 0 });
+    expect(result.numUpvotes).toBe(0);
+  });
+
+  test("refuses to remove an upvote that isn't there with 409", async () => {
+    repository.getRatingById.mockResolvedValue(rating);
+    repository.deleteRatingVote.mockResolvedValue(0);
+
+    await expect(service.removeRatingUpvote(9, 2)).rejects.toMatchObject({ status: 409 });
+    expect(repository.updateRating).not.toHaveBeenCalled();
+  });
+
+  test("returns 404 when removing an upvote from an unknown rating", async () => {
+    repository.getRatingById.mockResolvedValue(null);
+
+    await expect(service.removeRatingUpvote(999, 2)).rejects.toMatchObject({ status: 404 });
+    expect(repository.deleteRatingVote).not.toHaveBeenCalled();
+  });
+
+  test("getRatingVotesByUserId returns the student's vote rows", async () => {
+    const rows = [{ ratingId: 9, userId: 2 }];
+    repository.getRatingVotesByUserId.mockResolvedValue(rows);
+
+    await expect(service.getRatingVotesByUserId(2)).resolves.toBe(rows);
+    expect(repository.getRatingVotesByUserId).toHaveBeenCalledWith(2);
   });
 
 });

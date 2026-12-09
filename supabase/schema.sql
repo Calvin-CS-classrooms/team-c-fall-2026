@@ -142,6 +142,16 @@ create table ratings (
   "editedAt"        timestamptz
 );
 
+-- One upvote per student per rating, including their own. The composite key
+-- allows at most one row per student and rating; ratings."numUpvotes" is kept
+-- in step with the number of rows here by the business logic layer.
+create table "ratingVotes" (
+  "ratingId"   integer not null references ratings (id) on delete cascade,
+  "userId"     integer not null references users (id) on delete cascade,
+  "createdAt"  timestamptz not null default now(),
+  primary key ("ratingId", "userId")
+);
+
 -- A building's opening periods: when students can get in with their ID card.
 -- "dayOfWeek" is 0 (Sunday) to 6 (Saturday); a "closesAt" at or before
 -- "opensAt" runs past midnight. A day with no rows is closed.
@@ -197,6 +207,7 @@ create index on notifications ("userId");
 create index on "spaceAmenities" ("amenityId");
 create index on "spotSuggestions" ("locationId");
 create index on "suggestionVotes" ("userId");
+create index on "ratingVotes" ("userId");
 
 -- ---------------------------------------------------------------------------
 -- Row level security
@@ -219,3 +230,4 @@ alter table ratings           enable row level security;
 alter table favorites         enable row level security;
 alter table notifications     enable row level security;
 alter table "suggestionVotes" enable row level security;
+alter table "ratingVotes"     enable row level security;

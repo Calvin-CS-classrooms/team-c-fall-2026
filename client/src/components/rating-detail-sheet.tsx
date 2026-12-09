@@ -18,6 +18,8 @@ interface RatingDetailSheetProps {
   onClose: () => void;
   /** Opens the space's page with all of its reviews. */
   onSeeAllReviews: () => void;
+  /** Upvotes the rating, or removes your upvote. Hidden when omitted. */
+  onUpvote?: () => void;
 }
 
 /**
@@ -31,13 +33,14 @@ export function RatingDetailSheet({
   minutesAgo,
   onClose,
   onSeeAllReviews,
+  onUpvote,
 }: RatingDetailSheetProps) {
   return (
     <BottomSheet visible={rating !== null} onClose={onClose} title="Rating">
       {rating ? (
         <View style={styles.body}>
           <Text style={styles.place}>{placeName}</Text>
-          <ReviewCard rating={rating} author={author} minutesAgo={minutesAgo} />
+          <ReviewCard rating={rating} author={author} minutesAgo={minutesAgo} onUpvote={onUpvote} />
           <PressableScale
             style={styles.link}
             onPress={onSeeAllReviews}

@@ -6,6 +6,7 @@
 // repository facade in server/data.
 
 const repository = require("../data");
+const { AppError } = require("./errors");
 
 // --- Derived space metrics -------------------------------------------------
 
@@ -267,6 +268,59 @@ async function deleteRating(id) {
   return repository.deleteRating(id);
 }
 
+// --- Rating upvotes --------------------------------------------------------
+
+// A rating's public count is the number of rows in "ratingVotes", so it is
+// recounted after every change instead of being incremented blindly. That
+// keeps the count correct even if a vote was added or removed out of band.
+async function recountUpvotes(ratingId) {
+  const votes = await repository.getRatingVotesByRatingId(ratingId);
+  return repository.updateRating(ratingId, { numUpvotes: votes.length });
+}
+
+/** The rating ids the given student has upvoted, for marking ratings in the app. */
+async function getRatingVotesByUserId(userId) {
+  return repository.getRatingVotesByUserId(userId);
+}
+
+/**
+ * Upvotes a rating for the given student. Every student may upvote a rating
+ * once, including their own; the composite primary key on "ratingVotes"
+ * enforces that, and a repeat is reported as a conflict.
+ *
+ * @returns {Promise<object>} The rating with its new numUpvotes.
+ * @throws {AppError} 404 for an unknown rating, 409 if already upvoted.
+ */
+async function addRatingUpvote(ratingId, userId) {
+  const rating = await repository.getRatingById(ratingId);
+  if (!rating) throw new AppError(404, "Rating not found");
+
+  const { duplicate } = await repository.createRatingVote({
+    ratingId,
+    userId,
+    createdAt: new Date().toISOString(),
+  });
+  if (duplicate) throw new AppError(409, "You already upvoted this rating.");
+
+  return recountUpvotes(ratingId);
+}
+
+/**
+ * Removes the given student's upvote from a rating.
+ *
+ * @returns {Promise<object>} The rating with its new numUpvotes.
+ * @throws {AppError} 404 for an unknown rating, 409 if not upvoted.
+ */
+async function removeRatingUpvote(ratingId, userId) {
+  const rating = await repository.getRatingById(ratingId);
+  if (!rating) throw new AppError(404, "Rating not found");
+
+  const deleted = await repository.deleteRatingVote(ratingId, userId);
+  if (deleted === 0) throw new AppError(409, "You haven't upvoted this rating.");
+
+  return recountUpvotes(ratingId);
+}
+
 async function createFavorite(favorite) {
   return repository.createFavorite(favorite);
 }
@@ -300,6 +354,9 @@ module.exports = {
   getRatingById,
   updateRating,
   deleteRating,
+  getRatingVotesByUserId,
+  addRatingUpvote,
+  removeRatingUpvote,
   createFavorite,
   deleteFavorite,
   createSpotSuggestion,

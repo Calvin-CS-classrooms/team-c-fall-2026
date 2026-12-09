@@ -8,6 +8,9 @@ const {
   createRating,
   updateRating,
   deleteRating,
+  getRatingVotesByUserId,
+  addRatingUpvote,
+  removeRatingUpvote,
 } = require("../services/campus-service");
 
 const {
@@ -19,6 +22,7 @@ const {
 } = require("../utils/rating-validation");
 
 const { requireAuth } = require("../middleware/require-auth");
+const { sendError } = require("../utils/send-error");
 
 // Get all ratings
 router.get("/", async (req, res) => {
@@ -164,6 +168,56 @@ router.delete("/:id", requireAuth, async (req, res) => {
     res.status(204).end();
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Parses :id for an upvote route, sending 400 and returning null when it is
+ * not a positive integer.
+ */
+function parseRatingId(req, res) {
+  const id = parsePositiveInteger(req.params.id);
+  if (id === null) {
+    res.status(400).json({ error: "id must be a positive integer" });
+    return null;
+  }
+  return id;
+}
+
+// The rating ids the logged-in student has upvoted, so the app can show which
+// ratings already have their vote. Returns [{ ratingId, userId, createdAt }].
+router.get("/votes/mine", requireAuth, async (req, res) => {
+  try {
+    res.json(await getRatingVotesByUserId(req.user.id));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Upvote a rating. Any logged-in student may upvote any rating, including
+// their own, but only once: a repeat gives 409. Returns the rating with its
+// new numUpvotes.
+router.post("/:id/upvote", requireAuth, async (req, res) => {
+  const id = parseRatingId(req, res);
+  if (id === null) return;
+
+  try {
+    res.json(await addRatingUpvote(id, req.user.id));
+  } catch (err) {
+    sendError(res, err, "Your upvote could not be saved. Please try again.");
+  }
+});
+
+// Remove your upvote from a rating. Returns the rating with its new
+// numUpvotes; 409 when you hadn't upvoted it.
+router.delete("/:id/upvote", requireAuth, async (req, res) => {
+  const id = parseRatingId(req, res);
+  if (id === null) return;
+
+  try {
+    res.json(await removeRatingUpvote(id, req.user.id));
+  } catch (err) {
+    sendError(res, err, "Your upvote could not be removed. Please try again.");
   }
 });
 

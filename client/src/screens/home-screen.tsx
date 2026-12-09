@@ -35,7 +35,7 @@ import { ratingAuthorLabel } from '@/utils/ratings';
  */
 export function HomeScreen() {
   const router = useRouter();
-  const { addRating, account, spaces, ratings, locations, settings, refreshRatings } = useAppData();
+  const { addRating, account, spaces, ratings, locations, settings, refreshRatings, markHelpful } = useAppData();
   // The clock the feed's "5 min ago" labels count from, moved on every minute.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -281,6 +281,7 @@ export function HomeScreen() {
           openRating ? Math.max(0, Math.floor((now - new Date(openRating.createdAt).getTime()) / 60000)) : 0
         }
         onClose={() => setOpenRatingId(null)}
+        onUpvote={openRating && account ? () => markHelpful(openRating.id) : undefined}
         onSeeAllReviews={() => {
           const spaceId = openRating?.spaceId;
           setOpenRatingId(null);

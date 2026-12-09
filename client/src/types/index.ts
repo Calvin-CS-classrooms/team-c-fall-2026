@@ -85,6 +85,11 @@ export interface Rating {
   description: string;
   numUpvotes: number;
   /**
+   * Whether the signed-in student has upvoted this rating. Set by the app from
+   * GET /ratings/votes/mine; missing means not upvoted (or nobody is logged in).
+   */
+  hasUpvoted?: boolean;
+  /**
    * Whether the rating was submitted with Anonymous Mode on. The owner is
    * still stored in userId, but the author is shown as "Anonymous user".
    * Missing (e.g. ratings from the server) means not anonymous.

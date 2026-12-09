@@ -87,6 +87,7 @@ function ContextProbe() {
         testID="mark-helpful"
         onPress={() => firstRating && data.markHelpful(firstRating.id)}
       />
+      <Text testID="first-upvoted">{String(firstRating?.hasUpvoted ?? false)}</Text>
       <Pressable
         testID="delete-rating"
         onPress={() => firstRating && data.deleteRating(firstRating.id)}
@@ -169,9 +170,32 @@ describe('AppProvider', () => {
 
     act(() => getNode(view, 'mark-helpful').props.onPress());
     expect(getNode(view, 'first-upvote-count').props.children).toBe(1);
+    expect(getNode(view, 'first-upvoted').props.children).toBe('true');
 
     act(() => getNode(view, 'delete-rating').props.onPress());
     expect(getNode(view, 'rating-count').props.children).toBe(initialCount);
+  });
+
+  it('removes your upvote when you tap Helpful again, so each rating gets one vote', async () => {
+    const view = renderContext();
+    await logInAs(view);
+    act(() => getNode(view, 'add-rating').props.onPress());
+
+    act(() => getNode(view, 'mark-helpful').props.onPress());
+    expect(getNode(view, 'first-upvote-count').props.children).toBe(1);
+
+    act(() => getNode(view, 'mark-helpful').props.onPress());
+    expect(getNode(view, 'first-upvote-count').props.children).toBe(0);
+    expect(getNode(view, 'first-upvoted').props.children).toBe('false');
+  });
+
+  it('does not upvote while nobody is logged in', () => {
+    const view = renderContext();
+    const before = getNode(view, 'first-upvote-count').props.children;
+
+    act(() => getNode(view, 'mark-helpful').props.onPress());
+
+    expect(getNode(view, 'first-upvote-count').props.children).toBe(before);
   });
 
   it("updates the space's rating when a rating is added, and restores it when deleted", async () => {
