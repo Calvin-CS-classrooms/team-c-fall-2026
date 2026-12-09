@@ -31,7 +31,7 @@ import { ratingAuthorLabel } from '@/utils/ratings';
 
 /**
  * Home screen: the main landing view. Contains the combinable space filter
- * chips, the "Ask Calvin" search bar backed by the mock spot-finder agent
+ * chips, the "Ask Calvin" search bar backed by the Spot Finder (live ratings and hours)
  * (with example questions and follow-ups that refine the last answer), a
  * scrollable carousel of popular buildings, and a live activity feed.
  */
@@ -114,7 +114,7 @@ export function HomeScreen() {
     );
   };
 
-  // Sends a question (typed, or a tapped example) to the mock agent and clears
+  // Sends a question (typed, or a tapped example) to the Spot Finder and clears
   // the input while the answer loads. While an answer is showing, the new
   // question can refine it ("something quieter").
   const askCalvin = async (question = search) => {
@@ -190,7 +190,7 @@ export function HomeScreen() {
             <View style={styles.recommendationCard}>
               <View style={styles.recommendationEyebrow}>
                 <View style={styles.eyebrowRow}>
-                  <Text style={styles.recommendationLabel}>Spot Finder · mock AI</Text>
+                  <Text style={styles.recommendationLabel}>Spot Finder · live campus data</Text>
                   <PressableScale onPress={() => setAgentResponse(null)} hitSlop={8} accessibilityLabel="Dismiss recommendation">
                     <Ionicons name="close" size={16} color={Colors.goldSoft} />
                   </PressableScale>

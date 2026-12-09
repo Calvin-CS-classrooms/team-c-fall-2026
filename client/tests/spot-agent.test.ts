@@ -166,6 +166,46 @@ describe('spot agent tags, hours and places', () => {
   });
 });
 
+describe('spot agent everyday wording', () => {
+  const labelsFor = (question: string) =>
+    answerSpotQuery(question, spaces).conversation.criteria.map(({ label }) => label);
+
+  it('finds social spots for "best place to socialize"', () => {
+    const response = answerSpotQuery('best place to socialize', spaces);
+    expect(response.exactMatch).toBe(true);
+    expect(response.message).not.toMatch(/couldn't tell/);
+    for (const { space } of response.recommendations) {
+      expect(['whisper', 'lowBuzz']).not.toContain(space.currentNoiseLevel);
+      expect(space.categoryId).not.toBe(3); // gyms are loud, but not for talking
+    }
+  });
+
+  it('understands other word forms', () => {
+    expect(labelsFor('socializing')).toEqual(['good for talking']);
+    expect(labelsFor('studying')).toEqual(['a study spot']);
+    expect(labelsFor('quietest spot')).toEqual(['quiet']);
+  });
+
+  it('understands everyday phrases', () => {
+    expect(labelsFor('where can I lock in for finals')).toEqual(['quiet']);
+    expect(labelsFor('somewhere to grab a bite')).toEqual(['food or coffee']);
+    expect(labelsFor('chill spot with a couch')).toEqual(['comfy seating']);
+    expect(labelsFor('where to play basketball')).toEqual(['a place to work out']);
+  });
+
+  it('tells "busy" apart from "not busy"', () => {
+    expect(labelsFor('popular place')).toEqual(['lively right now']);
+    expect(labelsFor('not too busy place')).toEqual(['not crowded']);
+  });
+
+  it('shows the top-rated spots for "best spot on campus"', () => {
+    const response = answerSpotQuery('best spot on campus', spaces);
+    expect(response.exactMatch).toBe(true);
+    expect(response.message).toMatch(/top-rated/);
+    expect(response.recommendations).toHaveLength(3);
+  });
+});
+
 describe('spot agent follow-ups', () => {
   it('refines the last answer with "something quieter"', () => {
     const first = answerSpotQuery('study spot', spaces);

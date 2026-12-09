@@ -1,9 +1,11 @@
-// Mock "AI" spot recommendation agent. It reads keywords locally instead of
-// calling a model, so it can later be swapped for a real API call with the same
-// askSpotAgent signature.
+// Spot Finder: answers "Ask Calvin" questions from live campus data (spaces,
+// student ratings and building hours from Supabase). It reads the question for
+// keywords on the phone; it doesn't call a language model, so a model could
+// later replace it behind the same askSpotAgent signature.
 //
 // It understands noise, crowds, opening hours, the kind of place, "What's here"
-// tags (whiteboards, printers, study rooms...), building names and "near X".
+// tags (whiteboards, printers, study rooms...), building names and "near X",
+// and word forms like "socialize" or "studying".
 // A follow-up like "something quieter" or "show me others" refines the last
 // answer instead of starting over.
 import { NoiseLabels } from '@/constants/colors';
@@ -45,6 +47,8 @@ interface Criterion {
 
 interface KeywordCriterion extends Criterion {
   keywords: string[];
+  /** Skip this criterion when the question matches, e.g. "not busy" for "busy". */
+  unless?: RegExp;
 }
 
 /** What the agent was looking for, kept so a follow-up can refine it. */
@@ -102,7 +106,27 @@ const CRITERIA: KeywordCriterion[] = [
   {
     key: 'quiet',
     label: 'quiet',
-    keywords: ['quiet', 'quieter', 'silent', 'focus', 'calm', 'peaceful', 'exam', 'exams', 'no noise'],
+    keywords: [
+      'quiet',
+      'silent',
+      'focus',
+      'concentrate',
+      'calm',
+      'peaceful',
+      'exam',
+      'midterm',
+      'final',
+      'no noise',
+      'alone',
+      'by myself',
+      'solo',
+      'lock in',
+      'locked in',
+      'grind',
+      'deep work',
+      'nap',
+      'sleep',
+    ],
     test: (f) => QUIET_LEVELS.has(f.space.currentNoiseLevel),
     reason: (f) => `${NoiseLabels[f.space.currentNoiseLevel]} noise level lately`,
   },
@@ -113,12 +137,18 @@ const CRITERIA: KeywordCriterion[] = [
       'empty',
       'emptier',
       'not busy',
+      'not too busy',
+      'not too crowded',
+      'not packed',
       'less busy',
       'not crowded',
       'less crowded',
       'uncrowded',
       'seat',
       'spread out',
+      'free table',
+      'available',
+      'space to work',
     ],
     test: (f) => (f.recentCrowd ?? f.space.crowdRating) < 50,
     reason: (f) =>
@@ -127,17 +157,59 @@ const CRITERIA: KeywordCriterion[] = [
         : `Usually about ${f.space.crowdRating}% full`,
   },
   {
+    key: 'lively',
+    label: 'lively right now',
+    keywords: ['popular', 'busy', 'crowded', 'packed', 'lively', 'vibe', 'energy', 'happening'],
+    unless: /\b(not|less|un|never)\s*(so\s+|too\s+|very\s+)?(busy|crowded|packed|popular)/,
+    test: (f) => (f.recentCrowd ?? f.space.crowdRating) >= 50,
+    reason: (f) =>
+      f.recentCrowd !== undefined
+        ? `About ${f.recentCrowd}% full in the last hour`
+        : `Usually about ${f.space.crowdRating}% full`,
+  },
+  {
     key: 'open',
     label: 'open now',
-    keywords: ['open', 'right now', 'tonight', 'late', 'late night', 'this morning', 'early'],
+    keywords: [
+      'open',
+      'right now',
+      'tonight',
+      'late',
+      'late night',
+      'midnight',
+      'after hours',
+      'this morning',
+      'early',
+    ],
     test: (f) => f.open === true,
     reason: (f) => f.hoursLabel ?? 'Open now',
   },
   {
     key: 'social',
     label: 'good for talking',
-    keywords: ['social', 'hang out', 'hangout', 'chat', 'talk', 'lively', 'meet up', 'meet friends'],
-    test: (f) => !QUIET_LEVELS.has(f.space.currentNoiseLevel) || f.amenities.includes('Open Social Area'),
+    keywords: [
+      'social',
+      'hang out',
+      'hanging out',
+      'hangout',
+      'chat',
+      'chatting',
+      'talk',
+      'meet up',
+      'meet friends',
+      'meet people',
+      'mingle',
+      'friend',
+      'fun',
+      'games',
+      'catch up',
+      'loud',
+      'noisy',
+    ],
+    // Gyms are loud, but not for talking.
+    test: (f) =>
+      f.space.categoryId !== 3 &&
+      (!QUIET_LEVELS.has(f.space.currentNoiseLevel) || f.amenities.includes('Open Social Area')),
     reason: (f) =>
       f.amenities.includes('Open Social Area')
         ? 'Has an open social area'
@@ -147,7 +219,22 @@ const CRITERIA: KeywordCriterion[] = [
     key: 'study',
     label: 'a study spot',
     group: 'kind',
-    keywords: ['study', 'studying', 'homework', 'read', 'reading', 'work on', 'cram', 'paper', 'essay'],
+    keywords: [
+      'study',
+      'studies',
+      'studied',
+      'homework',
+      'read',
+      'work on',
+      'cram',
+      'paper',
+      'essay',
+      'assignment',
+      'learn',
+      'review',
+      'lab report',
+      'productive',
+    ],
     test: (f) => f.space.categoryId === 1,
     reason: () => 'Built for studying',
   },
@@ -155,7 +242,27 @@ const CRITERIA: KeywordCriterion[] = [
     key: 'food',
     label: 'food or coffee',
     group: 'kind',
-    keywords: ['coffee', 'cafe', 'latte', 'food', 'eat', 'lunch', 'dinner', 'breakfast', 'snack', 'hungry', 'meal'],
+    keywords: [
+      'coffee',
+      'cafe',
+      'latte',
+      'espresso',
+      'tea',
+      'drink',
+      'caffeine',
+      'food',
+      'eat',
+      'lunch',
+      'dinner',
+      'breakfast',
+      'brunch',
+      'snack',
+      'bite',
+      'hungry',
+      'starving',
+      'meal',
+      'pizza',
+    ],
     test: (f) => f.space.categoryId === 2,
     reason: () => 'Food or coffee on site',
   },
@@ -163,7 +270,20 @@ const CRITERIA: KeywordCriterion[] = [
     key: 'workout',
     label: 'a place to work out',
     group: 'kind',
-    keywords: ['gym', 'workout', 'work out', 'exercise', 'basketball', 'fitness'],
+    keywords: [
+      'gym',
+      'workout',
+      'work out',
+      'working out',
+      'exercise',
+      'basketball',
+      'hoops',
+      'volleyball',
+      'pickleball',
+      'sport',
+      'fitness',
+      'sweat',
+    ],
     test: (f) => f.space.categoryId === 3,
     reason: () => 'Athletics and rec space',
   },
@@ -179,7 +299,7 @@ const CRITERIA: KeywordCriterion[] = [
   tagCriterion(
     'group',
     'room for a group',
-    ['group', 'friends', 'team', 'project', 'together', 'collaborate'],
+    ['group', 'team', 'project', 'together', 'collaborate', 'club', 'meeting', 'study buddies', 'classmates'],
     ['Group Friendly', 'Group Tables', 'Study Rooms'],
   ),
   tagCriterion('printer', 'a printer', ['printer', 'print', 'printing'], ['Printer']),
@@ -210,7 +330,7 @@ const CRITERIA: KeywordCriterion[] = [
   tagCriterion(
     'comfy',
     'comfy seating',
-    ['comfy', 'couch', 'cozy', 'lounge', 'fireplace', 'relax'],
+    ['comfy', 'comfortable', 'couch', 'sofa', 'armchair', 'cozy', 'lounge', 'fireplace', 'relax', 'chill'],
     ['Lounge Seating', 'Fireplace'],
   ),
   tagCriterion(
@@ -260,11 +380,20 @@ const STOP_WORDS = new Set([
   'practice',
 ]);
 
-/** Whether `query` contains `phrase` as whole words (an "s" plural also counts). */
+/**
+ * Endings that still mean the same word, so "social" matches "socialize" and
+ * "socializing", "quiet" matches "quieter" and "study" matches "studying".
+ */
+const WORD_ENDINGS = '(s|es|d|ed|er|ers|est|ing|ize|izing|ized|ise|ising)?';
+
+/** Whether `query` contains `phrase` as whole words, in any of its word forms. */
 function hasPhrase(query: string, phrase: string): boolean {
   const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^a-z])${escaped}s?($|[^a-z])`).test(query);
+  return new RegExp(`(^|[^a-z])${escaped}${WORD_ENDINGS}($|[^a-z])`).test(query);
 }
+
+/** "best", "top rated"... the student wants the highest-rated spots. */
+const BEST_WORDS = /\b(best|top|top rated|highest rated|favou?rite|recommend\w*|good|great|nicest|coolest)\b/;
 
 /** Lower-case words that name a building, e.g. "Hekman Library" -> hekman, library, "hekman library". */
 function buildingAliases(location: Location): string[] {
@@ -431,8 +560,8 @@ export function answerSpotQuery(
     : spaces.map((space) => getLocationById(space.locationId)).filter((l): l is Location => !!l);
   const facts = gatherFacts(spaces, allLocations, ratings, now);
 
-  const asked: Criterion[] = CRITERIA.filter((criterion) =>
-    criterion.keywords.some((keyword) => hasPhrase(query, keyword)),
+  const asked: Criterion[] = CRITERIA.filter(
+    (criterion) => criterion.keywords.some((keyword) => hasPhrase(query, keyword)) && !criterion.unless?.test(query),
   );
   const place = placeCriterion(query, allLocations, facts);
   if (place) asked.push(place);
@@ -460,17 +589,21 @@ export function answerSpotQuery(
   });
 
   if (criteria.length === 0) {
+    // "Best spot on campus" asks for the top-rated spots; anything else we
+    // couldn't read still gets them, with tips on what to ask.
+    const best = BEST_WORDS.test(query);
     const fallback = [...candidates]
       .sort((a, b) => b.space.overallRating - a.space.overallRating)
-      .slice(0, 2)
+      .slice(0, best ? 3 : 2)
       .map((item) => toRecommendation(item, []));
     return {
       query: rawQuery,
-      message:
-        "I couldn't tell what you need yet. Try mentioning noise, food, study, whiteboards, a group room, " +
-        'or a building. Meanwhile, here are the top-rated spots:',
+      message: best
+        ? 'Here are the top-rated spots on campus right now:'
+        : "I couldn't tell what you need yet. Try words like quiet, social, coffee, busy, whiteboards, " +
+          'a group room, or a building name. Meanwhile, here are the top-rated spots:',
       recommendations: fallback,
-      exactMatch: false,
+      exactMatch: best,
       followUp: false,
       conversation: conversation(fallback),
     };
