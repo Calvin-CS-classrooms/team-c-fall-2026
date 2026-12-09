@@ -136,6 +136,7 @@ The application should be simple enough that students can quickly check a locati
 - **EARS-05:** When a user needs to prove Calvin membership, the app will use their Calvin email address for verification.
 - **EARS-06:** When recent ratings are available, the app will use them to help show the current condition of the location.
 - **EARS-07:** When a user views the highest-rated places, the app will organize places based on their rating information.
+- **EARS-08:** When a verified Calvin student chooses to submit or delete a rating, the app will ask them to confirm before the action is completed.
 
 ---
 
@@ -288,6 +289,7 @@ These user stories describe the main features from the student's point of view. 
 - The student can choose from the rating types available for that place.
 - Ratings can use numbers, categories, or both.
 - The student can submit the completed rating.
+- Before the rating is submitted, the app asks the student to confirm (exmaple, "Are you sure you want to submit this rating?"). The student can confirm to submit or cancel to go back and edit the rating.
 - The rating is connected to the correct campus place.
 
 ---
@@ -391,6 +393,7 @@ These user stories describe the main features from the student's point of view. 
 
 **Acceptance Criteria:**
 - When a student views a rating they created, a delete option is accessible directly from that review.
+- Before deleting, the app asks the student to confirm (example, "Are you sure you want to delete this rating?").
 - Upon confirming deletion, the rating is permanently removed from the location's public list and the overall average rating recalculates immediately.
 - A user cannot delete or edit ratings created by other students.
 
