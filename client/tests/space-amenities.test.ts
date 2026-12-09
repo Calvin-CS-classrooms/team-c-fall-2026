@@ -5,8 +5,6 @@ import { spaces } from '@/data/spaces';
 
 // Spaces that exist only in the Supabase spaces table, not in the bundled data.
 const SERVER_ONLY_SPACES = [
-  'Hekman Basement Lounge',
-  'Hekman Commons Seating',
   'North Hall 2nd Floor Offices',
   'CUBE',
   'CFAC Practice Rooms',

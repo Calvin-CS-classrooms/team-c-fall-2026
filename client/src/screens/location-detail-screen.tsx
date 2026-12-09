@@ -17,6 +17,7 @@ import { getFloorById } from '@/data/floors';
 import { getLocationById } from '@/data/locations';
 import { getAmenityNamesForSpace } from '@/data/space-amenities';
 import { useNow } from '@/hooks/use-now';
+import { orderSpaces } from '@/utils/buildings';
 import { openStatus, weekSchedule } from '@/utils/hours';
 import { goBack } from '@/utils/navigation';
 import { summarizeSpaces, summaryLabel } from '@/utils/space-reviews';
@@ -38,7 +39,11 @@ export function LocationDetailScreen() {
   const status = openStatus(location, now);
   const schedule = location?.weeklyHours?.length ? weekSchedule(location.weeklyHours) : [];
   // From app state, so ratings posted since the app opened count.
-  const locationSpaces = spaces.filter((space) => space.locationId === locationId);
+  // Pinned spaces first, then 1st floor to 5th floor, then A to Z.
+  const locationSpaces = orderSpaces(
+    spaces.filter((space) => space.locationId === locationId),
+    isFavorite,
+  );
   // Every rating in any of this building's spaces counts once.
   const buildingSummary = summarizeSpaces(
     ratings,

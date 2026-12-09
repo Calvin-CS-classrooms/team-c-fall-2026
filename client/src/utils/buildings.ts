@@ -64,3 +64,25 @@ export function groupSpacesByBuilding(
   }
   return groups;
 }
+
+/** The floor number in a space's name ("Basement 1st Floor" is 1), or null. */
+export function floorNumber(name: string): number | null {
+  const match = /(\d+)(?:st|nd|rd|th) Floor/i.exec(name);
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * Orders a building's spaces: pinned spaces first, then by floor (1st to
+ * 5th), then alphabetically. Spaces with no floor in their name come after
+ * the numbered floors.
+ */
+export function orderSpaces(spaces: Space[], isPinned: (id: number) => boolean): Space[] {
+  return [...spaces].sort((a, b) => {
+    const pinned = Number(isPinned(b.id)) - Number(isPinned(a.id));
+    if (pinned) return pinned;
+    const floorA = floorNumber(a.name) ?? Infinity;
+    const floorB = floorNumber(b.name) ?? Infinity;
+    if (floorA !== floorB) return floorA - floorB;
+    return a.name.localeCompare(b.name);
+  });
+}

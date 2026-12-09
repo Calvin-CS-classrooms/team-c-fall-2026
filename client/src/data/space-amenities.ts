@@ -17,7 +17,6 @@ const AMENITIES_BY_SPACE: Record<string, string[]> = {
     'Printer',
     'Group Tables',
   ],
-  'Hekman Basement Lounge': ['Seating', 'Group Tables'],
   'Hekman Library Student Commons 2nd Floor': [
     'Group Friendly',
     'Vending Machines',
@@ -35,7 +34,6 @@ const AMENITIES_BY_SPACE: Record<string, string[]> = {
     'Commons Square',
     'Honors Office',
   ],
-  'Hekman Commons Seating': ['Seating', "Peet's Coffee", 'Group Friendly'],
   'Hekman Library 3rd Floor': [
     'Reservable Individual Study Rooms',
     'Fireplace',
