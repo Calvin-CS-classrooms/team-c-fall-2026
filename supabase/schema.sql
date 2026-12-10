@@ -131,7 +131,11 @@ create table ratings (
   "crowdRating"     integer not null check ("crowdRating" between 0 and 100),
   "perceivedNoise"  "noiseLevel" not null,
   description       varchar,
+  -- Likes, dislikes and comments, kept in step with "ratingVotes" and
+  -- "ratingComments" by the business logic layer.
   "numUpvotes"      integer not null default 0 check ("numUpvotes" >= 0),
+  "numDownvotes"    integer not null default 0 check ("numDownvotes" >= 0),
+  "numComments"     integer not null default 0 check ("numComments" >= 0),
   -- Hide the author's name on this rating.
   "isAnonymous"     boolean not null default false,
   -- Optional headline shown in the live activity feed.
@@ -142,14 +146,37 @@ create table ratings (
   "editedAt"        timestamptz
 );
 
--- One upvote per student per rating, including their own. The composite key
--- allows at most one row per student and rating; ratings."numUpvotes" is kept
--- in step with the number of rows here by the business logic layer.
+-- One like (1) or dislike (-1) per student per rating, including their own.
+-- The composite key allows at most one row per student and rating.
 create table "ratingVotes" (
   "ratingId"   integer not null references ratings (id) on delete cascade,
   "userId"     integer not null references users (id) on delete cascade,
+  vote         smallint not null default 1 check (vote in (1, -1)),
   "createdAt"  timestamptz not null default now(),
   primary key ("ratingId", "userId")
+);
+
+-- Comments on ratings. Deleting one sets "deletedAt" and hides it.
+create table "ratingComments" (
+  id              integer generated always as identity primary key,
+  "ratingId"      integer not null references ratings (id) on delete cascade,
+  "userId"        integer references users (id) on delete set null,
+  body            varchar(500) not null check (length(trim(body)) > 0),
+  "isAnonymous"   boolean not null default false,
+  "createdAt"     timestamptz not null default now(),
+  "editedAt"      timestamptz,
+  "deletedAt"     timestamptz,
+  "numUpvotes"    integer not null default 0 check ("numUpvotes" >= 0),
+  "numDownvotes"  integer not null default 0 check ("numDownvotes" >= 0)
+);
+
+-- One like (1) or dislike (-1) per student per comment.
+create table "ratingCommentVotes" (
+  "commentId"  integer not null references "ratingComments" (id) on delete cascade,
+  "userId"     integer not null references users (id) on delete cascade,
+  vote         smallint not null check (vote in (1, -1)),
+  "createdAt"  timestamptz not null default now(),
+  primary key ("commentId", "userId")
 );
 
 -- A building's opening periods: when students can get in with their ID card.

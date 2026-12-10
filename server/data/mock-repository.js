@@ -319,6 +319,89 @@ async function createSpotSuggestion(suggestion) {
   return next;
 }
 
+const sameId = (a, b) => String(a) === String(b);
+
+async function upsertRatingVote(vote) {
+  await delay();
+  const index = ratingVotes.findIndex((v) => sameId(v.ratingId, vote.ratingId) && sameId(v.userId, vote.userId));
+  const next = { createdAt: new Date().toISOString(), ...vote };
+  if (index === -1) ratingVotes.push(next);
+  else ratingVotes[index] = { ...ratingVotes[index], ...next };
+  return next;
+}
+
+async function getAllSpotSuggestions() {
+  await delay();
+  return [...suggestions].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+// --- Rating comments (mock) ------------------------------------------------
+
+const comments = [];
+const commentVotes = [];
+
+async function getCommentsByRatingId(ratingId) {
+  await delay();
+  return comments
+    .filter((c) => sameId(c.ratingId, ratingId) && !c.deletedAt)
+    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+}
+
+async function getCommentById(id) {
+  await delay();
+  return comments.find((c) => sameId(c.id, id)) ?? null;
+}
+
+async function createComment(comment) {
+  await delay();
+  const next = {
+    id: Math.max(0, ...comments.map((c) => c.id)) + 1,
+    isAnonymous: false,
+    editedAt: null,
+    deletedAt: null,
+    numUpvotes: 0,
+    numDownvotes: 0,
+    createdAt: new Date().toISOString(),
+    ...comment,
+  };
+  comments.push(next);
+  return next;
+}
+
+async function updateComment(id, changes) {
+  await delay();
+  const comment = comments.find((c) => sameId(c.id, id));
+  if (!comment) return null;
+  Object.assign(comment, changes);
+  return comment;
+}
+
+async function getCommentVotesByCommentId(commentId) {
+  await delay();
+  return commentVotes.filter((v) => sameId(v.commentId, commentId));
+}
+
+async function getCommentVotesByUserId(userId, commentIds) {
+  await delay();
+  const ids = commentIds.map(String);
+  return commentVotes.filter((v) => sameId(v.userId, userId) && ids.includes(String(v.commentId)));
+}
+
+async function upsertCommentVote(vote) {
+  await delay();
+  const index = commentVotes.findIndex((v) => sameId(v.commentId, vote.commentId) && sameId(v.userId, vote.userId));
+  const next = { createdAt: new Date().toISOString(), ...vote };
+  if (index === -1) commentVotes.push(next);
+  else commentVotes[index] = { ...commentVotes[index], ...next };
+  return next;
+}
+
+async function deleteCommentVote(commentId, userId) {
+  await delay();
+  const index = commentVotes.findIndex((v) => sameId(v.commentId, commentId) && sameId(v.userId, userId));
+  if (index !== -1) commentVotes.splice(index, 1);
+}
+
 module.exports = {
   getUserByEmail,
   getUserNamesByIds,
@@ -359,4 +442,14 @@ module.exports = {
   createFavorite,
   deleteFavorite,
   createSpotSuggestion,
+  upsertRatingVote,
+  getAllSpotSuggestions,
+  getCommentsByRatingId,
+  getCommentById,
+  createComment,
+  updateComment,
+  getCommentVotesByCommentId,
+  getCommentVotesByUserId,
+  upsertCommentVote,
+  deleteCommentVote,
 };

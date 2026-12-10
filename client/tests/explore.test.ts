@@ -1,5 +1,6 @@
 // Tests searching, filtering, sorting and grouping spaces for Explore (src/utils/explore.ts).
 
+import { floorNumber, orderSpaces } from '@/utils/buildings';
 import { buildExploreGroups, NO_EXPLORE_FILTERS, shortSpaceName, spaceCountLabel } from '@/utils/explore';
 import type { Location, Rating, Space } from '@/types';
 
@@ -62,18 +63,53 @@ describe('buildExploreGroups', () => {
   });
 
   test('searches space and building names, ignoring case', () => {
-    const byBuilding = buildExploreGroups(spaces, locations, ratings, { ...NO_EXPLORE_FILTERS, query: 'hekman' }, 'least-busy', noon);
-    const bySpace = buildExploreGroups(spaces, locations, ratings, { ...NO_EXPLORE_FILTERS, query: ' PEET ' }, 'least-busy', noon);
+    const byBuilding = buildExploreGroups(
+      spaces,
+      locations,
+      ratings,
+      { ...NO_EXPLORE_FILTERS, query: 'hekman' },
+      'least-busy',
+      noon,
+    );
+    const bySpace = buildExploreGroups(
+      spaces,
+      locations,
+      ratings,
+      { ...NO_EXPLORE_FILTERS, query: ' PEET ' },
+      'least-busy',
+      noon,
+    );
 
     expect(spaceCountLabel(byBuilding)).toBe('2 spaces');
     expect(names(bySpace)).toEqual([["Johnny's", ["Peet's Seating"]]]);
   });
 
   test('filters by category, quiet and open now', () => {
-    const social = buildExploreGroups(spaces, locations, ratings, { ...NO_EXPLORE_FILTERS, categoryId: 2 }, 'least-busy', noon);
-    const quiet = buildExploreGroups(spaces, locations, ratings, { ...NO_EXPLORE_FILTERS, quiet: true }, 'least-busy', noon);
+    const social = buildExploreGroups(
+      spaces,
+      locations,
+      ratings,
+      { ...NO_EXPLORE_FILTERS, categoryId: 2 },
+      'least-busy',
+      noon,
+    );
+    const quiet = buildExploreGroups(
+      spaces,
+      locations,
+      ratings,
+      { ...NO_EXPLORE_FILTERS, quiet: true },
+      'least-busy',
+      noon,
+    );
     const lateNight = new Date(2026, 11, 7, 20, 0);
-    const open = buildExploreGroups(spaces, locations, ratings, { ...NO_EXPLORE_FILTERS, openNow: true }, 'least-busy', lateNight);
+    const open = buildExploreGroups(
+      spaces,
+      locations,
+      ratings,
+      { ...NO_EXPLORE_FILTERS, openNow: true },
+      'least-busy',
+      lateNight,
+    );
 
     expect(names(social)).toEqual([["Johnny's", ["Peet's Seating"]]]);
     expect(names(quiet)).toEqual([['Hekman Library', ['4th Floor Quiet Study']]]);
@@ -82,7 +118,14 @@ describe('buildExploreGroups', () => {
   });
 
   test('returns no groups when nothing matches', () => {
-    const groups = buildExploreGroups(spaces, locations, ratings, { ...NO_EXPLORE_FILTERS, query: 'gym' }, 'least-busy', noon);
+    const groups = buildExploreGroups(
+      spaces,
+      locations,
+      ratings,
+      { ...NO_EXPLORE_FILTERS, query: 'gym' },
+      'least-busy',
+      noon,
+    );
 
     expect(groups).toEqual([]);
     expect(spaceCountLabel(groups)).toBe('0 spaces');
@@ -91,9 +134,9 @@ describe('buildExploreGroups', () => {
 
 describe('spaceCountLabel', () => {
   test('uses the singular for one space', () => {
-    expect(spaceCountLabel([{ location: hekman, rows: [{ space: quietFloor, summary: { average: 0, count: 0 } }] }])).toBe(
-      '1 space',
-    );
+    expect(
+      spaceCountLabel([{ location: hekman, rows: [{ space: quietFloor, summary: { average: 0, count: 0 } }] }]),
+    ).toBe('1 space');
   });
 });
 
@@ -119,5 +162,32 @@ describe('shortSpaceName', () => {
 
   test('ignores case and a dash after the building name', () => {
     expect(shortSpaceName('hekman library - quiet study', 'Hekman Library')).toBe('Quiet study');
+  });
+});
+
+describe('orderSpaces', () => {
+  const space = (id: number, name: string) => ({ ...quietFloor, id, name });
+  const hekman = [
+    space(14, 'Hekman Library 5th Floor'),
+    space(12, 'Hekman Library 3rd Floor'),
+    space(11, 'Hekman Library Student Commons 2nd Floor'),
+    space(20, 'Hekman Library Atrium'),
+    space(10, 'Hekman Library Basement 1st Floor'),
+    space(13, 'Hekman Library 4th Floor'),
+  ];
+
+  it('goes from the 1st floor to the 5th, then A to Z', () => {
+    expect(orderSpaces(hekman, () => false).map((item) => item.id)).toEqual([10, 11, 12, 13, 14, 20]);
+  });
+
+  it('puts pinned spaces first, still in floor order', () => {
+    const pinned = new Set([14, 12]);
+    expect(orderSpaces(hekman, (id) => pinned.has(id)).map((item) => item.id)).toEqual([12, 14, 10, 11, 13, 20]);
+  });
+
+  it('reads the floor number from the name', () => {
+    expect(floorNumber('Hekman Library Basement 1st Floor')).toBe(1);
+    expect(floorNumber('Hekman Library Student Commons 2nd Floor')).toBe(2);
+    expect(floorNumber('Commons Main Floor')).toBeNull();
   });
 });

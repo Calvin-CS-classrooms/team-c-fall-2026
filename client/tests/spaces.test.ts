@@ -56,8 +56,8 @@ describe('getSpacesByLocationId', () => {
 
   it('lists Hekman Library from the basement up', () => {
     expect(getSpacesByLocationId(1).map((space) => space.name)).toEqual([
-      'Hekman Library Basement',
-      'Hekman Library Student Commons',
+      'Hekman Library Basement 1st Floor',
+      'Hekman Library Student Commons 2nd Floor',
       'Hekman Library 3rd Floor',
       'Hekman Library 4th Floor',
       'Hekman Library 5th Floor',

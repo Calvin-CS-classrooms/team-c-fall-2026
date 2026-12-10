@@ -21,8 +21,9 @@ jest.mock('@/services/campus-api', () => ({
   updateRating: jest.fn(),
   submitRating: jest.fn(),
   deleteRating: jest.fn(),
-  upvoteRating: jest.fn(),
-  removeRatingUpvote: jest.fn(),
+  setRatingVote: jest.fn(),
+  // Never answers, so the demo suggestions stay for these tests.
+  fetchSpotSuggestions: jest.fn(() => new Promise(() => {})),
   createFavorite: jest.fn(),
   deleteFavorite: jest.fn(),
   createSpotSuggestion: jest.fn(),

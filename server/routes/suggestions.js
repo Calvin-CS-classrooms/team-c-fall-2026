@@ -1,10 +1,19 @@
 const express = require("express");
 const router = express.Router();
-const { createSpotSuggestion } = require("../services/campus-service");
+const { createSpotSuggestion, getSpotSuggestions } = require("../services/campus-service");
 const { parsePositiveInteger } = require("../utils/rating-validation");
 const { requireAuth } = require("../middleware/require-auth");
 
 const SUGGESTION_TYPES = ["addition", "removal"];
+
+// Every spot suggestion, newest first.
+router.get("/", async (req, res) => {
+  try {
+    res.json(await getSpotSuggestions());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // Suggest a space. Body: { locationId, name, description?, type };
 // the student comes from the access token.

@@ -5,8 +5,6 @@ import { spaces } from '@/data/spaces';
 
 // Spaces that exist only in the Supabase spaces table, not in the bundled data.
 const SERVER_ONLY_SPACES = [
-  'Hekman Basement Lounge',
-  'Hekman Commons Seating',
   'North Hall 2nd Floor Offices',
   'CUBE',
   'CFAC Practice Rooms',
@@ -71,12 +69,12 @@ describe('Hekman Library amenities', () => {
   it.each([
     [
       'Basement',
-      'Hekman Library Basement',
+      'Hekman Library Basement 1st Floor',
       ['Individual Desks with Monitors', 'Gaming PCs', 'Gaming Room', 'CIT Department', 'Printer', 'Group Tables'],
     ],
     [
       'Student Commons',
-      'Hekman Library Student Commons',
+      'Hekman Library Student Commons 2nd Floor',
       [
         'Group Friendly',
         'Vending Machines',

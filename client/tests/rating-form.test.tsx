@@ -68,7 +68,7 @@ describe('RatingForm space picker', () => {
 
     press(renderer, 'Building: Hekman Library');
     press(renderer, 'Choose building Hekman Library');
-    press(renderer, 'Floor or area: Hekman Library Basement');
+    press(renderer, 'Floor or area: Hekman Library Basement 1st Floor');
     press(renderer, 'Choose space Hekman Library 3rd Floor');
     press(renderer, 'Submit rating');
 

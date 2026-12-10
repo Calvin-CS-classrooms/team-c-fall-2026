@@ -6,6 +6,7 @@ import { Colors, NoiseLabels } from '@/constants/colors';
 import { EditRatingSheet } from '@/components/edit-rating-sheet';
 import { PressableScale } from '@/components/pressable-scale';
 import { StarRating } from '@/components/star-rating';
+import { VoteButtons } from '@/components/vote-buttons';
 import { Typography } from '@/constants/typography';
 import { confirmAction } from '@/utils/confirm';
 import { formatMinutesAgo } from '@/utils/format';
@@ -18,7 +19,10 @@ const NOW = Date.now();
 interface RatingHistoryRowProps {
   rating: Rating;
   name: string;
-  onMarkHelpful: () => void;
+  /** Likes (1) or dislikes (-1) the rating; the same vote again removes it. */
+  onVote: (vote: 1 | -1) => void;
+  /** Opens the rating's comments. Hidden when omitted. */
+  onOpenComments?: () => void;
   /** Only provided for ratings the current user owns. */
   onDelete?: () => void;
   /** Only provided for ratings the current user owns: save an edit. */
@@ -37,17 +41,18 @@ export function confirmDeleteRating(rating: Rating, name: string, onDelete: () =
 /**
  * A single rating in the user's rating history on the ratings screen.
  * Shows the space, star rating, optional description, crowd/noise/age
- * metadata, plus buttons to mark the rating helpful or delete it. On your own
+ * metadata, plus like, dislike and comment buttons, and delete. On your own
  * ratings, Edit opens the rating form filled in with this rating, to change
  * anything but the space (including whether your name is shown).
  *
  * @param rating - The rating to display.
  * @param name - The resolved name of the rated space's location.
- * @param onMarkHelpful - Called when the "Helpful" button is tapped.
+ * @param onVote - Called with 1 or -1 when like or dislike is tapped.
+ * @param onOpenComments - Opens the rating's comments.
  * @param onDelete - Called when the delete button is tapped.
  * @param onEdit - Called with the changed fields when an edit is saved.
  */
-export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onEdit }: RatingHistoryRowProps) {
+export function RatingHistoryRow({ rating, name, onVote, onOpenComments, onDelete, onEdit }: RatingHistoryRowProps) {
   // Whether the edit sheet is open.
   const [editing, setEditing] = useState(false);
 
@@ -106,21 +111,25 @@ export function RatingHistoryRow({ rating, name, onMarkHelpful, onDelete, onEdit
         {rating.editedAt ? <Text style={styles.meta}>· Edited</Text> : null}
       </View>
 
-      <PressableScale
-        style={[styles.helpfulButton, rating.hasUpvoted && styles.helpfulButtonActive]}
-        onPress={onMarkHelpful}
-        accessibilityRole="button"
-        accessibilityLabel={
-          rating.hasUpvoted ? `Remove your upvote from ${name}` : `Upvote the rating for ${name}`
-        }
-        accessibilityState={{ selected: Boolean(rating.hasUpvoted) }}>
-        <Ionicons
-          name={rating.hasUpvoted ? 'thumbs-up' : 'thumbs-up-outline'}
-          size={14}
-          color={Colors.maroon}
+      <View style={styles.footer}>
+        <VoteButtons
+          likes={rating.numUpvotes}
+          dislikes={rating.numDownvotes ?? 0}
+          myVote={rating.myVote}
+          onVote={onVote}
+          subject={`the rating for ${name}`}
         />
-        <Text style={styles.helpfulText}>Helpful ({rating.numUpvotes})</Text>
-      </PressableScale>
+        {onOpenComments ? (
+          <PressableScale
+            style={styles.commentsButton}
+            onPress={onOpenComments}
+            accessibilityRole="button"
+            accessibilityLabel={`Comments on the rating for ${name}, ${rating.numComments ?? 0}`}>
+            <Ionicons name="chatbubble-outline" size={14} color={Colors.maroon} />
+            <Text style={styles.commentsText}>{`${rating.numComments ?? 0}`}</Text>
+          </PressableScale>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -173,22 +182,22 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.textMuted,
   },
-  helpfulButton: {
+  footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
+    gap: 8,
+    marginTop: 2,
+  },
+  commentsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: Colors.surfaceAlt,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
-    marginTop: 4,
   },
-  helpfulButtonActive: {
-    borderWidth: 1,
-    borderColor: Colors.maroon,
-  },
-  helpfulText: {
+  commentsText: {
     fontFamily: Typography.semiBold,
     fontSize: 12,
     color: Colors.maroon,

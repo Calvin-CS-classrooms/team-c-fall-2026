@@ -361,6 +361,106 @@ async function createSpotSuggestion(suggestion) {
   return data;
 }
 
+/**
+ * Sets one student's like (1) or dislike (-1) on a rating, replacing any vote
+ * they already gave it.
+ */
+async function upsertRatingVote(vote) {
+  const { data, error } = await supabase
+    .from("ratingVotes")
+    .upsert(vote, { onConflict: "ratingId,userId" })
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** All spot suggestions, newest first. */
+async function getAllSpotSuggestions() {
+  const { data, error } = await supabase
+    .from("spotSuggestions")
+    .select("*")
+    .order("createdAt", { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+// --- Rating comments -------------------------------------------------------
+
+/** A rating's comments that haven't been deleted, oldest first. */
+async function getCommentsByRatingId(ratingId) {
+  const { data, error } = await supabase
+    .from("ratingComments")
+    .select("*")
+    .eq("ratingId", ratingId)
+    .is("deletedAt", null)
+    .order("createdAt", { ascending: true });
+  if (error) throw error;
+  return data;
+}
+
+async function getCommentById(id) {
+  const { data, error } = await supabase.from("ratingComments").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function createComment(comment) {
+  const { data, error } = await supabase.from("ratingComments").insert(comment).select().maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function updateComment(id, changes) {
+  const { data, error } = await supabase
+    .from("ratingComments")
+    .update(changes)
+    .eq("id", id)
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Every vote on one comment, so the service can count them. */
+async function getCommentVotesByCommentId(commentId) {
+  const { data, error } = await supabase.from("ratingCommentVotes").select("*").eq("commentId", commentId);
+  if (error) throw error;
+  return data;
+}
+
+/** One student's votes on the given comments. */
+async function getCommentVotesByUserId(userId, commentIds) {
+  if (commentIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("ratingCommentVotes")
+    .select("*")
+    .eq("userId", userId)
+    .in("commentId", commentIds);
+  if (error) throw error;
+  return data;
+}
+
+/** Sets one student's like (1) or dislike (-1) on a comment. */
+async function upsertCommentVote(vote) {
+  const { data, error } = await supabase
+    .from("ratingCommentVotes")
+    .upsert(vote, { onConflict: "commentId,userId" })
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function deleteCommentVote(commentId, userId) {
+  const { error } = await supabase
+    .from("ratingCommentVotes")
+    .delete()
+    .eq("commentId", commentId)
+    .eq("userId", userId);
+  if (error) throw error;
+}
+
 module.exports = {
   getAllLocationHours,
   getUserByEmail,
@@ -400,4 +500,14 @@ module.exports = {
   createFavorite,
   deleteFavorite,
   createSpotSuggestion,
+  upsertRatingVote,
+  getAllSpotSuggestions,
+  getCommentsByRatingId,
+  getCommentById,
+  createComment,
+  updateComment,
+  getCommentVotesByCommentId,
+  getCommentVotesByUserId,
+  upsertCommentVote,
+  deleteCommentVote,
 };

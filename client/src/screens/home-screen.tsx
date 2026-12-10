@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActivityFeedRow } from '@/components/activity-feed-row';
@@ -11,7 +11,9 @@ import { GpsBanner } from '@/components/gps-banner';
 import { LocationCard } from '@/components/location-card';
 import { PressableScale } from '@/components/pressable-scale';
 import { QuickRateSheet } from '@/components/quick-rate-sheet';
-import { RatingDetailSheet } from '@/components/rating-detail-sheet';
+import { RatingSheetHost } from '@/components/rating-sheet-host';
+import { SpotFinderCard } from '@/components/spot-finder-card';
+import { SuggestionPreviewList } from '@/components/suggestion-preview-list';
 import { SearchBar } from '@/components/search-bar';
 import { TutorialSheet } from '@/components/tutorial-sheet';
 import { Colors } from '@/constants/colors';
@@ -19,25 +21,34 @@ import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
 import { getLocationById } from '@/data/locations';
 import { useCurrentBuilding } from '@/hooks/use-current-building';
-import { askSpotAgent, FOLLOW_UP_PROMPTS, STARTER_PROMPTS, type SpotAgentResponse } from '@/services/spot-agent';
-import { getUserById } from '@/data/users';
+import { askSpotAgent, STARTER_PROMPTS, type SpotAgentResponse } from '@/services/spot-agent';
 import { buildActivityFeed } from '@/utils/activity-feed';
 import { groupSpacesByBuilding } from '@/utils/buildings';
 import { applyDiscoveryFilters, DISCOVERY_FILTERS, type DiscoveryFilter } from '@/utils/discovery';
-import { shortSpaceName } from '@/utils/explore';
 import { floorLabel } from '@/utils/geo';
 import { openStatus } from '@/utils/hours';
-import { ratingAuthorLabel } from '@/utils/ratings';
 
 /**
  * Home screen: the main landing view. Contains the combinable space filter
  * chips, the "Ask Calvin" search bar backed by the Spot Finder (live ratings and hours)
  * (with example questions and follow-ups that refine the last answer), a
- * scrollable carousel of popular buildings, and a live activity feed.
+ * scrollable carousel of popular buildings, a live activity feed, and the
+ * newest spot suggestions.
  */
 export function HomeScreen() {
   const router = useRouter();
-  const { addRating, account, spaces, ratings, locations, settings, refreshRatings, markHelpful } = useAppData();
+  const {
+    addRating,
+    account,
+    spaces,
+    ratings,
+    locations,
+    settings,
+    refreshRatings,
+    suggestions,
+    suggestionVotes,
+    voteOnSuggestion,
+  } = useAppData();
   // The clock the feed's "5 min ago" labels count from, moved on every minute.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -48,10 +59,6 @@ export function HomeScreen() {
   const feed = useMemo(() => buildActivityFeed(ratings, { spaces, locations, now }), [ratings, spaces, locations, now]);
   // The rating opened from the feed, shown in a pop-up.
   const [openRatingId, setOpenRatingId] = useState<number | null>(null);
-  const openRating = ratings.find((rating) => rating.id === openRatingId) ?? null;
-  const openSpace = openRating ? spaces.find((space) => space.id === openRating.spaceId) : undefined;
-  const openBuilding = openSpace ? locations.find((location) => location.id === openSpace.locationId) : undefined;
-  const openPlaceName = openSpace ? [openSpace.name, openBuilding?.name].filter(Boolean).join(' · ') : '';
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => {
     setRefreshing(true);
@@ -179,73 +186,16 @@ export function HomeScreen() {
               ))}
             </ScrollView>
           ) : null}
-          {agentThinking ? (
-            <View style={styles.recommendationCard}>
-              <View style={styles.thinkingRow}>
-                <ActivityIndicator color={Colors.goldSoft} size="small" />
-                <Text style={styles.recommendationQuestion}>Finding the best spot for you…</Text>
-              </View>
-            </View>
-          ) : agentResponse ? (
-            <View style={styles.recommendationCard}>
-              <View style={styles.recommendationEyebrow}>
-                <View style={styles.eyebrowRow}>
-                  <Text style={styles.recommendationLabel}>Spot Finder · live campus data</Text>
-                  <PressableScale onPress={() => setAgentResponse(null)} hitSlop={8} accessibilityLabel="Dismiss recommendation">
-                    <Ionicons name="close" size={16} color={Colors.goldSoft} />
-                  </PressableScale>
-                </View>
-                <Text style={styles.recommendationQuestion}>&ldquo;{agentResponse.query}&rdquo;</Text>
-                <Text style={styles.recommendationReason}>{agentResponse.message}</Text>
-              </View>
-              {agentResponse.recommendations.map((recommendation) => {
-                const { space } = recommendation;
-                const loc = locations.find((item) => item.id === space.locationId) ?? getLocationById(space.locationId);
-                const spaceName = shortSpaceName(space.name, loc?.name);
-                return (
-                  <PressableScale
-                    key={space.id}
-                    onPress={() => router.push(`/location/${space.locationId}` as never)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open ${loc?.name ?? space.name}`}
-                    style={styles.recommendationBody}>
-                    <View style={styles.eyebrowRow}>
-                      <Text style={styles.recommendationTitle}>{loc?.name ?? space.name}</Text>
-                      <Ionicons name="chevron-forward" size={16} color={Colors.goldSoft} />
-                    </View>
-                    {spaceName !== loc?.name ? <Text style={styles.recommendationSpace}>{spaceName}</Text> : null}
-                    {recommendation.reasons.map((reason) => (
-                      <Text key={reason} style={styles.recommendationReason}>
-                        {`✓ ${reason}`}
-                      </Text>
-                    ))}
-                    {recommendation.missing.length > 0 ? (
-                      <Text style={styles.recommendationNote}>{`Missing: ${recommendation.missing.join(', ')}`}</Text>
-                    ) : null}
-                    {recommendation.details.map((detail) => (
-                      <Text key={detail} style={styles.recommendationDetail}>
-                        {`• ${detail}`}
-                      </Text>
-                    ))}
-                  </PressableScale>
-                );
-              })}
-              <View style={styles.promptRow}>
-                {FOLLOW_UP_PROMPTS.map((prompt) => (
-                  <PressableScale
-                    key={prompt}
-                    onPress={() => askCalvin(prompt)}
-                    accessibilityRole="button"
-                    accessibilityLabel={prompt}
-                    style={styles.followUpPill}>
-                    <Text style={styles.followUpText}>{prompt}</Text>
-                  </PressableScale>
-                ))}
-              </View>
-              <Text style={styles.recommendationNote}>
-                Based on student ratings and posted hours. Ask again to refine, or tap × to start over.
-              </Text>
-            </View>
+          {agentThinking || agentResponse ? (
+            <SpotFinderCard
+              response={agentThinking ? null : agentResponse}
+              thinking={agentThinking}
+              locations={locations}
+              spaces={spaces}
+              onAsk={(prompt) => askCalvin(prompt)}
+              onDismiss={() => setAgentResponse(null)}
+              onOpenBuilding={(locationId) => router.push(`/location/${locationId}` as never)}
+            />
           ) : null}
           <View style={styles.filterRow}>
             {DISCOVERY_FILTERS.map((filter) => (
@@ -319,25 +269,21 @@ export function HomeScreen() {
             ) : null}
           </View>
         </View>
+
+        <View style={styles.section}>
+          <SuggestionPreviewList
+            suggestions={suggestions}
+            locations={locations}
+            account={account}
+            votes={suggestionVotes}
+            now={now}
+            onVote={voteOnSuggestion}
+            onSeeAll={() => router.push('/suggestions' as never)}
+          />
+        </View>
       </ScrollView>
 
-      <RatingDetailSheet
-        rating={openRating}
-        placeName={openPlaceName}
-        author={
-          openRating ? ratingAuthorLabel(openRating, { currentUserId: account?.id, findUser: getUserById }) : ''
-        }
-        minutesAgo={
-          openRating ? Math.max(0, Math.floor((now - new Date(openRating.createdAt).getTime()) / 60000)) : 0
-        }
-        onClose={() => setOpenRatingId(null)}
-        onUpvote={openRating && account ? () => markHelpful(openRating.id) : undefined}
-        onSeeAllReviews={() => {
-          const spaceId = openRating?.spaceId;
-          setOpenRatingId(null);
-          if (spaceId !== undefined) router.push(`/space/${spaceId}` as never);
-        }}
-      />
+      <RatingSheetHost ratingId={openRatingId} onClose={() => setOpenRatingId(null)} />
 
       <QuickRateSheet
         // Remount when the floor changes so the form opens on the picked floor.
@@ -370,68 +316,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  thinkingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  eyebrowRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
   emptyText: {
     fontFamily: Typography.medium,
     fontSize: 13,
     color: Colors.textSecondary,
     paddingVertical: 12,
-  },
-  recommendationCard: {
-    backgroundColor: Colors.maroon,
-    borderRadius: 16,
-    padding: 16,
-    gap: 8,
-  },
-  recommendationEyebrow: {
-    gap: 4,
-  },
-  recommendationLabel: {
-    fontFamily: Typography.semiBold,
-    fontSize: 11,
-    color: Colors.goldSoft,
-    textTransform: 'uppercase',
-  },
-  recommendationQuestion: {
-    fontFamily: Typography.medium,
-    fontSize: 12,
-    color: Colors.white,
-  },
-  recommendationBody: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.maroonSoft,
-    paddingTop: 10,
-    gap: 3,
-  },
-  recommendationTitle: {
-    fontFamily: Typography.bold,
-    fontSize: 17,
-    color: Colors.white,
-  },
-  recommendationReason: {
-    fontFamily: Typography.medium,
-    fontSize: 13,
-    color: Colors.white,
-  },
-  recommendationSpace: {
-    fontFamily: Typography.semiBold,
-    fontSize: 13,
-    color: Colors.goldSoft,
-  },
-  recommendationDetail: {
-    fontFamily: Typography.medium,
-    fontSize: 12,
-    color: Colors.white,
-    opacity: 0.85,
   },
   starterScroll: {
     marginHorizontal: -20,
@@ -439,28 +328,6 @@ const styles = StyleSheet.create({
   starterRow: {
     gap: 8,
     paddingHorizontal: 20,
-  },
-  promptRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  followUpPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: Colors.goldSoft,
-  },
-  followUpText: {
-    fontFamily: Typography.semiBold,
-    fontSize: 12,
-    color: Colors.white,
-  },
-  recommendationNote: {
-    fontFamily: Typography.medium,
-    fontSize: 11,
-    color: Colors.goldSoft,
   },
   sectionTitle: {
     fontFamily: Typography.bold,
