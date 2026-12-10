@@ -19,18 +19,20 @@ import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
 import { getLocationById } from '@/data/locations';
 import { useCurrentBuilding } from '@/hooks/use-current-building';
-import { askSpotAgent, type SpotAgentResponse } from '@/services/spot-agent';
+import { askSpotAgent, FOLLOW_UP_PROMPTS, STARTER_PROMPTS, type SpotAgentResponse } from '@/services/spot-agent';
 import { getUserById } from '@/data/users';
 import { buildActivityFeed } from '@/utils/activity-feed';
 import { groupSpacesByBuilding } from '@/utils/buildings';
 import { applyDiscoveryFilters, DISCOVERY_FILTERS, type DiscoveryFilter } from '@/utils/discovery';
+import { shortSpaceName } from '@/utils/explore';
 import { floorLabel } from '@/utils/geo';
 import { openStatus } from '@/utils/hours';
 import { ratingAuthorLabel } from '@/utils/ratings';
 
 /**
  * Home screen: the main landing view. Contains the combinable space filter
- * chips, the "Ask Calvin" search bar backed by the mock spot-finder agent, a
+ * chips, the "Ask Calvin" search bar backed by the Spot Finder (live ratings and hours)
+ * (with example questions and follow-ups that refine the last answer), a
  * scrollable carousel of popular buildings, and a live activity feed.
  */
 export function HomeScreen() {
@@ -112,15 +114,21 @@ export function HomeScreen() {
     );
   };
 
-  // Handles search submission: sends the trimmed query to the mock agent and
-  // clears the input while the answer loads.
-  const askCalvin = async () => {
-    const nextQuestion = search.trim();
+  // Sends a question (typed, or a tapped example) to the Spot Finder and clears
+  // the input while the answer loads. While an answer is showing, the new
+  // question can refine it ("something quieter").
+  const askCalvin = async (question = search) => {
+    const nextQuestion = question.trim();
     if (!nextQuestion) return;
     setSearch('');
     setAgentThinking(true);
     const queryId = ++latestQuery.current;
-    const response = await askSpotAgent(nextQuestion, spaces);
+    const response = await askSpotAgent(nextQuestion, spaces, {
+      locations,
+      ratings,
+      now: new Date(),
+      previous: agentResponse?.conversation,
+    });
     // Ignore answers to older questions if the user asked again in the meantime.
     if (queryId !== latestQuery.current) return;
     setAgentResponse(response);
@@ -156,9 +164,21 @@ export function HomeScreen() {
           <SearchBar
             value={search}
             onChangeText={setSearch}
-            onSubmit={askCalvin}
-            placeholder='Ask: "quiet study spot near the library"'
+            onSubmit={() => askCalvin()}
+            placeholder={agentResponse ? 'Refine: "something quieter"' : 'Ask: "quiet study spot near the library"'}
           />
+          {!agentThinking && !agentResponse ? (
+            // Example questions in one row that scrolls sideways.
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.starterScroll}
+              contentContainerStyle={styles.starterRow}>
+              {STARTER_PROMPTS.map((prompt) => (
+                <Chip key={prompt} label={prompt} icon="sparkles-outline" onPress={() => askCalvin(prompt)} />
+              ))}
+            </ScrollView>
+          ) : null}
           {agentThinking ? (
             <View style={styles.recommendationCard}>
               <View style={styles.thinkingRow}>
@@ -170,7 +190,7 @@ export function HomeScreen() {
             <View style={styles.recommendationCard}>
               <View style={styles.recommendationEyebrow}>
                 <View style={styles.eyebrowRow}>
-                  <Text style={styles.recommendationLabel}>Spot Finder · mock AI</Text>
+                  <Text style={styles.recommendationLabel}>Spot Finder · live campus data</Text>
                   <PressableScale onPress={() => setAgentResponse(null)} hitSlop={8} accessibilityLabel="Dismiss recommendation">
                     <Ionicons name="close" size={16} color={Colors.goldSoft} />
                   </PressableScale>
@@ -179,22 +199,52 @@ export function HomeScreen() {
                 <Text style={styles.recommendationReason}>{agentResponse.message}</Text>
               </View>
               {agentResponse.recommendations.map((recommendation) => {
-                const loc = getLocationById(recommendation.space.locationId);
+                const { space } = recommendation;
+                const loc = locations.find((item) => item.id === space.locationId) ?? getLocationById(space.locationId);
+                const spaceName = shortSpaceName(space.name, loc?.name);
                 return (
-                  <View key={recommendation.space.id} style={styles.recommendationBody}>
-                    <Text style={styles.recommendationTitle}>{loc?.name ?? `Space ${recommendation.space.id}`}</Text>
+                  <PressableScale
+                    key={space.id}
+                    onPress={() => router.push(`/location/${space.locationId}` as never)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${loc?.name ?? space.name}`}
+                    style={styles.recommendationBody}>
+                    <View style={styles.eyebrowRow}>
+                      <Text style={styles.recommendationTitle}>{loc?.name ?? space.name}</Text>
+                      <Ionicons name="chevron-forward" size={16} color={Colors.goldSoft} />
+                    </View>
+                    {spaceName !== loc?.name ? <Text style={styles.recommendationSpace}>{spaceName}</Text> : null}
                     {recommendation.reasons.map((reason) => (
                       <Text key={reason} style={styles.recommendationReason}>
-                        ✓ {reason}
+                        {`✓ ${reason}`}
                       </Text>
                     ))}
                     {recommendation.missing.length > 0 ? (
-                      <Text style={styles.recommendationNote}>Missing: {recommendation.missing.join(', ')}</Text>
+                      <Text style={styles.recommendationNote}>{`Missing: ${recommendation.missing.join(', ')}`}</Text>
                     ) : null}
-                  </View>
+                    {recommendation.details.map((detail) => (
+                      <Text key={detail} style={styles.recommendationDetail}>
+                        {`• ${detail}`}
+                      </Text>
+                    ))}
+                  </PressableScale>
                 );
               })}
-              <Text style={styles.recommendationNote}>Based on campus ratings, not live conditions.</Text>
+              <View style={styles.promptRow}>
+                {FOLLOW_UP_PROMPTS.map((prompt) => (
+                  <PressableScale
+                    key={prompt}
+                    onPress={() => askCalvin(prompt)}
+                    accessibilityRole="button"
+                    accessibilityLabel={prompt}
+                    style={styles.followUpPill}>
+                    <Text style={styles.followUpText}>{prompt}</Text>
+                  </PressableScale>
+                ))}
+              </View>
+              <Text style={styles.recommendationNote}>
+                Based on student ratings and posted hours. Ask again to refine, or tap × to start over.
+              </Text>
             </View>
           ) : null}
           <View style={styles.filterRow}>
@@ -370,6 +420,41 @@ const styles = StyleSheet.create({
   recommendationReason: {
     fontFamily: Typography.medium,
     fontSize: 13,
+    color: Colors.white,
+  },
+  recommendationSpace: {
+    fontFamily: Typography.semiBold,
+    fontSize: 13,
+    color: Colors.goldSoft,
+  },
+  recommendationDetail: {
+    fontFamily: Typography.medium,
+    fontSize: 12,
+    color: Colors.white,
+    opacity: 0.85,
+  },
+  starterScroll: {
+    marginHorizontal: -20,
+  },
+  starterRow: {
+    gap: 8,
+    paddingHorizontal: 20,
+  },
+  promptRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  followUpPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Colors.goldSoft,
+  },
+  followUpText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 12,
     color: Colors.white,
   },
   recommendationNote: {
