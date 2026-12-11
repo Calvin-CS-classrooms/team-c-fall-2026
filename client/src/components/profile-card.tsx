@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -7,6 +8,7 @@ import { Typography } from '@/constants/typography';
 interface ProfileCardProps {
   name: string;
   email: string;
+  onEditName?: () => void;
 }
 
 /**
@@ -17,7 +19,7 @@ interface ProfileCardProps {
  * @param name - The user's display name (used to derive the initials).
  * @param email - The user's email shown under the name.
  */
-export function ProfileCard({ name, email }: ProfileCardProps) {
+export function ProfileCard({ name, email, onEditName }: ProfileCardProps) {
   // Derive up to 2 uppercase initials from the name (e.g. "Calvin Student"
   // -> "CS") for the avatar.
   const initials = name
@@ -33,7 +35,19 @@ export function ProfileCard({ name, email }: ProfileCardProps) {
       <View style={styles.avatar}>
         <Text style={styles.avatarText}>{initials}</Text>
       </View>
-      <Text style={styles.name}>{name}</Text>
+      <View style={styles.nameRow}>
+        <Text style={styles.name}>{name}</Text>
+        {onEditName ? (
+          <Pressable
+            testID="edit-display-name"
+            accessibilityRole="button"
+            accessibilityLabel="Edit display name"
+            onPress={onEditName}
+            style={({ pressed }) => [styles.editButton, pressed && styles.editButtonPressed]}>
+            <Ionicons name="pencil" size={15} color={Colors.white} />
+          </Pressable>
+        ) : null}
+      </View>
       <Text style={styles.email}>{email}</Text>
     </View>
   );
@@ -74,6 +88,23 @@ const styles = StyleSheet.create({
     fontFamily: Typography.extraBold,
     fontSize: 18,
     color: Colors.white,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  editButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  editButtonPressed: {
+    opacity: 0.7,
   },
   email: {
     fontFamily: Typography.medium,

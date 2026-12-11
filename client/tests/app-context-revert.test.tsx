@@ -55,8 +55,15 @@ function ContextProbe() {
       <Text testID="favorite-count">{data.favorites.length}</Text>
       <Text testID="suggestion-count">{data.suggestions.length}</Text>
       <Text testID="anonymous-mode">{String(data.settings.anonymousMode)}</Text>
+      <Text testID="display-name">
+        {[data.account?.firstName, data.account?.lastName].filter(Boolean).join(' ') || 'none'}
+      </Text>
       <Text testID="server-error">{data.serverError ?? 'none'}</Text>
       <Pressable testID="log-in" onPress={() => data.logIn('student@calvin.edu', 'password123')} />
+      <Pressable
+        testID="update-display-name"
+        onPress={() => data.updateDisplayName('Alex', 'Student')}
+      />
       <Pressable testID="add-rating" onPress={() => data.addRating(newRating)} />
       <Pressable testID="delete-rating" onPress={() => firstRating && data.deleteRating(firstRating.id)} />
       <Text testID="first-anonymous">{String(firstRating?.isAnonymous ?? false)}</Text>
@@ -206,6 +213,43 @@ describe('optimistic updates with revert', () => {
     expect(getNode(view, 'suggestion-count').props.children).toBe(before);
     expect(getNode(view, 'server-error').props.children).toBe(
       'Your suggestion could not be saved. Please try again.',
+    );
+  });
+
+  it('updates the display name when the server accepts it', async () => {
+    api.updateUser.mockResolvedValue({
+      id: 1,
+      firstName: 'Alex',
+      lastName: 'Student',
+      email: 'student@calvin.edu',
+    });
+    const view = renderContext();
+    await logInAs(view);
+
+    await act(async () => {
+      await getNode(view, 'update-display-name').props.onPress();
+    });
+
+    expect(getNode(view, 'display-name').props.children).toBe('Alex Student');
+    expect(api.updateUser).toHaveBeenCalledWith(1, {
+      firstName: 'Alex',
+      lastName: 'Student',
+    });
+  });
+
+  it('reverts the display name when the server rejects it', async () => {
+    api.updateUser.mockRejectedValue(new Error('API returned 500'));
+    const view = renderContext();
+    await logInAs(view);
+    const before = getNode(view, 'display-name').props.children;
+
+    await act(async () => {
+      await getNode(view, 'update-display-name').props.onPress();
+    });
+
+    expect(getNode(view, 'display-name').props.children).toBe(before);
+    expect(getNode(view, 'server-error').props.children).toBe(
+      'Your display name could not be saved. Please try again.',
     );
   });
 

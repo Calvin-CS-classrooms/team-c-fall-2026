@@ -59,6 +59,8 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 interface AppContextValue {
   account: User | null;
+  /** Updates the signed-in student's editable display name. */
+  updateDisplayName: (firstName: string, lastName: string | null) => Promise<boolean>;
   /** The verified Calvin email of the signed-in account, or null when there is no verified account. */
   calvinEmail: string | null;
   /**
@@ -172,6 +174,37 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
     setSuccessNotice((prev) => ({ id: (prev?.id ?? 0) + 1, message }));
   }, []);
   const clearSuccessNotice = useCallback(() => setSuccessNotice(null), []);
+
+  const updateDisplayName = useCallback(
+    async (firstName: string, lastName: string | null): Promise<boolean> => {
+      if (!account) return false;
+      const previousAccount = account;
+      setAccount((prev) =>
+        prev ? { ...prev, firstName: firstName.trim(), lastName: lastName?.trim() || null } : prev,
+      );
+
+      if (serverAvailable) {
+        try {
+          const updated = await updateUser(account.id, {
+            firstName: firstName.trim(),
+            lastName: lastName?.trim() || null,
+          });
+          setAccount(updated);
+          showSuccess('Display name updated.');
+          return true;
+        } catch (error) {
+          setAccount(previousAccount);
+          setServerError('Your display name could not be saved. Please try again.');
+          console.warn('Failed to update display name:', error);
+          return false;
+        }
+      }
+
+      showSuccess('Display name updated.');
+      return true;
+    },
+    [account, serverAvailable, showSuccess],
+  );
 
   // Starts a session: remembers the tokens for writes, shows the account, and
   // loads the student's favorites and preferences from the server.
@@ -558,6 +591,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
   const value = useMemo(
     () => ({
       account,
+      updateDisplayName,
       calvinEmail,
       logIn,
       startSession,
@@ -590,6 +624,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
     }),
     [
       account,
+      updateDisplayName,
       calvinEmail,
       logIn,
       startSession,

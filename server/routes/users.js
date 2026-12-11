@@ -32,6 +32,19 @@ router.patch("/:id", requireAuth, async (req, res) => {
     if (typeof value !== expected && !(field === "lastName" && value === null)) {
       return res.status(400).json({ error: `${field} must be a ${expected}` });
     }
+    if ((field === "firstName" || field === "lastName") && value !== null) {
+      if (typeof value !== "string" || value.trim().length > 50) {
+        return res.status(400).json({ error: `${field} must be 50 characters or fewer` });
+      }
+      if (field === "firstName" && !value.trim()) {
+        return res.status(400).json({ error: "firstName is required" });
+      }
+    }
+    if (field === "firstName" || field === "lastName") {
+      changes[field] = typeof value === "string" ? value.trim() || null : value;
+      if (field === "firstName") changes[field] = value.trim();
+      continue;
+    }
     changes[field] = value;
   }
   if (Object.keys(changes).length === 0) {

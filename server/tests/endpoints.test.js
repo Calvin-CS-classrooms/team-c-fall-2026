@@ -330,6 +330,29 @@ describe("Users API", () => {
     expect(response.body.allowsNotifications).toBe(true);
   });
 
+  test("PATCH updates a student's display name", async () => {
+    const { auth } = await logInAs(app, "emma.k@calvin.edu", "Emma");
+    const response = await request(app)
+      .patch("/api/users/1")
+      .set("Authorization", auth)
+      .send({ firstName: "  Alexandra  ", lastName: "  Kuipers  " });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.firstName).toBe("Alexandra");
+    expect(response.body.lastName).toBe("Kuipers");
+  });
+
+  test("PATCH rejects an empty display-name first name", async () => {
+    const { auth } = await logInAs(app, "emma.k@calvin.edu", "Emma");
+    const response = await request(app)
+      .patch("/api/users/1")
+      .set("Authorization", auth)
+      .send({ firstName: "   " });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe("firstName is required");
+  });
+
   test("GET user by email is no longer available", async () => {
     const response = await request(app).get("/api/users/by-email/emma.k@calvin.edu");
 

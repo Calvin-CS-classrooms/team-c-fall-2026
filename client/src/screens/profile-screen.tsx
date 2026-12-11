@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { FavoriteSpotRow } from '@/components/favorite-spot-row';
 import { ProfileCard } from '@/components/profile-card';
 import { RatingHistoryRow } from '@/components/rating-history-row';
 import { SettingToggleRow } from '@/components/setting-toggle-row';
+import { TextField } from '@/components/text-field';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
@@ -27,6 +28,7 @@ import { isOwnRating } from '@/utils/ratings';
 export function ProfileScreen() {
   const {
     account,
+    updateDisplayName,
     logOut,
     requestAccountDeletion,
     cancelAccountDeletion,
@@ -43,6 +45,45 @@ export function ProfileScreen() {
     setRatingAnonymous,
   } = useAppData();
   const router = useRouter();
+  const [editingName, setEditingName] = useState(false);
+  const [firstName, setFirstName] = useState(account?.firstName ?? '');
+  const [lastName, setLastName] = useState(account?.lastName ?? '');
+  const [nameError, setNameError] = useState('');
+  const [savingName, setSavingName] = useState(false);
+
+  const startEditingName = () => {
+    setFirstName(account?.firstName ?? '');
+    setLastName(account?.lastName ?? '');
+    setNameError('');
+    setEditingName(true);
+  };
+
+  const cancelEditingName = () => {
+    setFirstName(account?.firstName ?? '');
+    setLastName(account?.lastName ?? '');
+    setNameError('');
+    setEditingName(false);
+  };
+
+  const saveDisplayName = async () => {
+    const trimmedFirstName = firstName.trim();
+    const trimmedLastName = lastName.trim();
+    if (!trimmedFirstName) {
+      setNameError('Please enter a first name.');
+      return;
+    }
+    if (trimmedFirstName.length > 50 || trimmedLastName.length > 50) {
+      setNameError('Names must be 50 characters or fewer.');
+      return;
+    }
+
+    setNameError('');
+    setSavingName(true);
+    const saved = await updateDisplayName(trimmedFirstName, trimmedLastName || null);
+    setSavingName(false);
+    if (saved) setEditingName(false);
+  };
+
   // Pinned spaces under the building they're in.
   const favoriteBuildings = useMemo(
     () => groupFavoritesByBuilding(favorites, spaces, locations),
@@ -84,7 +125,54 @@ export function ProfileScreen() {
             <ProfileCard
               name={[account.firstName, account.lastName].filter(Boolean).join(' ')}
               email={account.email}
+              onEditName={startEditingName}
             />
+            {editingName ? (
+              <View style={styles.nameEditor} testID="display-name-editor">
+                <Text style={styles.sectionTitle}>Display Name</Text>
+                <View style={styles.nameFields}>
+                  <View style={styles.nameField}>
+                    <TextField
+                      label="First name"
+                      testID="display-name-first"
+                      value={firstName}
+                      onChangeText={(value) => {
+                        setFirstName(value);
+                        setNameError('');
+                      }}
+                      maxLength={50}
+                      autoComplete="given-name"
+                    />
+                  </View>
+                  <View style={styles.nameField}>
+                    <TextField
+                      label="Last name (optional)"
+                      testID="display-name-last"
+                      value={lastName}
+                      onChangeText={(value) => {
+                        setLastName(value);
+                        setNameError('');
+                      }}
+                      maxLength={50}
+                      autoComplete="family-name"
+                    />
+                  </View>
+                </View>
+                {nameError ? <Text style={styles.fieldError}>{nameError}</Text> : null}
+                <View style={styles.nameActions}>
+                  <View style={styles.nameAction}>
+                    <ActionButton label="Cancel" variant="outline" onPress={cancelEditingName} disabled={savingName} />
+                  </View>
+                  <View style={styles.nameAction}>
+                    <ActionButton
+                      label={savingName ? 'Saving...' : 'Save'}
+                      onPress={saveDisplayName}
+                      disabled={savingName}
+                    />
+                  </View>
+                </View>
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -207,6 +295,33 @@ const styles = StyleSheet.create({
     fontFamily: Typography.bold,
     fontSize: 16,
     color: Colors.textPrimary,
+  },
+  nameEditor: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 14,
+    gap: 12,
+  },
+  nameFields: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  nameField: {
+    flex: 1,
+  },
+  nameActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  nameAction: {
+    flex: 1,
+  },
+  fieldError: {
+    fontFamily: Typography.medium,
+    fontSize: 13,
+    color: Colors.danger,
   },
   card: {
     backgroundColor: Colors.surface,
