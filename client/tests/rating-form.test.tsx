@@ -35,7 +35,9 @@ function press(renderer: ReactTestRenderer, label: string) {
 // Labels of the options currently listed whose label starts with `prefix`.
 function optionLabels(renderer: ReactTestRenderer, prefix: string): string[] {
   const labels = renderer.root
-    .findAll((node) => typeof node.props.onPress === 'function' && String(node.props.accessibilityLabel).startsWith(prefix))
+    .findAll(
+      (node) => typeof node.props.onPress === 'function' && String(node.props.accessibilityLabel).startsWith(prefix),
+    )
     .map((node) => String(node.props.accessibilityLabel).slice(prefix.length));
   return [...new Set(labels)];
 }
@@ -58,9 +60,13 @@ describe('RatingForm space picker', () => {
 
     press(renderer, 'Building: Hekman Library');
     press(renderer, 'Choose building Commons Dining Hall');
-    press(renderer, 'Floor or area: Commons Main Floor');
+    press(renderer, "Floor or area: Johnny's Cave 1st Floor");
 
-    expect(optionLabels(renderer, 'Choose space ')).toEqual(['Commons Main Floor', 'Commons Grille Side']);
+    expect(optionLabels(renderer, 'Choose space ')).toEqual([
+      "Johnny's Cave 1st Floor",
+      'Commons Dining 2nd Floor',
+      'Commons Upper Crust 3rd Floor',
+    ]);
   });
 
   it('submits the floor chosen inside the building', () => {
@@ -82,7 +88,7 @@ describe('RatingForm space picker', () => {
     press(renderer, 'Choose building Commons Dining Hall');
     press(renderer, 'Submit rating');
 
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ spaceId: 5 }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ spaceId: 22 }));
   });
 
   it('keeps the chosen floor when the same building is picked again', () => {
@@ -144,7 +150,9 @@ describe('RatingForm anonymity', () => {
   it('sends a trimmed title, and no visit time when the student rates now', () => {
     const { renderer, onSubmit } = renderForm();
 
-    act(() => renderer.root.findByProps({ accessibilityLabel: 'Rating title' }).props.onChangeText('  Quiet after lunch '));
+    act(() =>
+      renderer.root.findByProps({ accessibilityLabel: 'Rating title' }).props.onChangeText('  Quiet after lunch '),
+    );
     press(renderer, 'Submit rating');
 
     const [input] = onSubmit.mock.calls[0];
@@ -181,7 +189,9 @@ describe('RatingForm anonymity', () => {
       press(renderer, 'Submit rating');
 
       expect(onSubmit).not.toHaveBeenCalled();
-      const text = renderer.root.findAll((node) => typeof node.props.children === 'string').map((node) => node.props.children);
+      const text = renderer.root
+        .findAll((node) => typeof node.props.children === 'string')
+        .map((node) => node.props.children);
       expect(text.some((line: string) => line.includes("hasn't happened yet today"))).toBe(true);
     } finally {
       jest.useRealTimers();

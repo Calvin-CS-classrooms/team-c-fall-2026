@@ -7,8 +7,10 @@ export const floors: Floor[] = [
   { id: 3, locationId: 1, name: '3rd Floor', noiseLevel: 'social' },
   { id: 4, locationId: 1, name: '4th Floor', noiseLevel: 'whisper' },
   { id: 21, locationId: 1, name: '5th Floor', noiseLevel: 'lowBuzz' },
-  { id: 5, locationId: 2, name: 'Main Floor', noiseLevel: 'social' },
-  { id: 6, locationId: 2, name: 'Grille Side', noiseLevel: 'loud' },
+  // Commons Dining Hall, listed from the bottom up.
+  { id: 22, locationId: 2, name: '1st Floor', noiseLevel: 'social' },
+  { id: 5, locationId: 2, name: '2nd Floor', noiseLevel: 'social' },
+  { id: 6, locationId: 2, name: '3rd Floor', noiseLevel: 'loud' },
   { id: 7, locationId: 3, name: 'First Floor Commons', noiseLevel: 'lowBuzz' },
   { id: 8, locationId: 3, name: 'Quiet Study Rooms', noiseLevel: 'whisper' },
   { id: 9, locationId: 4, name: 'Classroom Wing', noiseLevel: 'whisper' },

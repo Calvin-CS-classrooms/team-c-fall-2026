@@ -65,7 +65,7 @@ export function buildExploreGroups(
   now: Date = new Date(),
 ): ExploreGroup[] {
   const byId = new Map(locations.map((location) => [location.id, location]));
-  const query = filters.query.trim().toLowerCase();
+  const query = searchText(filters.query);
   const compare = compareRows(sort);
 
   const rows = spaces
@@ -75,7 +75,7 @@ export function buildExploreGroups(
       if (filters.quiet && !isQuietSpot(space)) return false;
       if (filters.openNow && location && !(isLocationOpen(location, now) ?? true)) return false;
       if (query) {
-        const names = `${space.name} ${location?.name ?? ''}`.toLowerCase();
+        const names = searchText(`${space.name} ${location?.name ?? ''}`);
         if (!names.includes(query)) return false;
       }
       return true;
@@ -138,4 +138,9 @@ export function shortSpaceName(spaceName: string, buildingName: string | undefin
     }
   }
   return spaceName;
+}
+
+/** Lowercase, without apostrophes, so "johnnys" finds "Johnny's Cave". */
+function searchText(text: string): string {
+  return text.trim().toLowerCase().replace(/['’]/g, '');
 }

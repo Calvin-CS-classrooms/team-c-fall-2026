@@ -62,6 +62,18 @@ describe('buildExploreGroups', () => {
     expect(groups[1].rows.map((row) => row.space.name)).toEqual(['4th Floor Quiet Study', 'Main Floor Tables']);
   });
 
+  test('ignores apostrophes, so "peets" finds Peet\'s', () => {
+    const groups = buildExploreGroups(
+      spaces,
+      locations,
+      ratings,
+      { ...NO_EXPLORE_FILTERS, query: 'peets' },
+      'least-busy',
+      noon,
+    );
+    expect(groups.flatMap((group) => group.rows.map((row) => row.space.name))).toEqual(["Peet's Seating"]);
+  });
+
   test('searches space and building names, ignoring case', () => {
     const byBuilding = buildExploreGroups(
       spaces,
@@ -188,6 +200,6 @@ describe('orderSpaces', () => {
   it('reads the floor number from the name', () => {
     expect(floorNumber('Hekman Library Basement 1st Floor')).toBe(1);
     expect(floorNumber('Hekman Library Student Commons 2nd Floor')).toBe(2);
-    expect(floorNumber('Commons Main Floor')).toBeNull();
+    expect(floorNumber("Peet's Seating")).toBeNull();
   });
 });

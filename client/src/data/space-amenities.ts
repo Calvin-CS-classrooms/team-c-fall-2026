@@ -57,8 +57,9 @@ const AMENITIES_BY_SPACE: Record<string, string[]> = {
   'Hekman Library 5th Floor': ['Group Tables', 'Study Carrels', 'Whiteboards'],
 
   // Commons Dining Hall
-  'Commons Main Floor': ['Dining Hall', 'Seating', 'Group Tables', 'Vegetarian'],
-  'Commons Grille Side': ['Dining Hall', 'Seating', 'Group Tables'],
+  "Johnny's Cave 1st Floor": ['Food Nearby', 'Lounge Seating', 'Group Friendly'],
+  'Commons Dining 2nd Floor': ['Dining Hall', 'Seating', 'Group Tables', 'Vegetarian'],
+  'Commons Upper Crust 3rd Floor': ['Dining Hall', 'Seating', 'Group Tables'],
 
   // Business Building
   'Business Commons': ['Seating', 'Individual Seating', 'Window Seating', 'Natural Light'],

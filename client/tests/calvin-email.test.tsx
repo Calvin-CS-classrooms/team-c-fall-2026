@@ -1,7 +1,7 @@
 // Tests typing only the Calvin username, with @calvin.edu shown after the field.
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { CalvinEmailInput } from '@/components/calvin-email-input';
+import { CalvinEmailInput, USERNAME_HINT } from '@/components/calvin-email-input';
 import { CALVIN_DOMAIN, toCalvinEmail, usernameFromInput } from '@/utils/calvin-email';
 import { isCalvinEmail } from '@/utils/verification';
 
@@ -51,7 +51,8 @@ describe('CalvinEmailInput', () => {
     act(() => {
       renderer = create(<CalvinEmailInput value={value} onChangeText={onChangeText} />);
     });
-    const input = () => renderer.root.find((node) => node.props.accessibilityLabel === 'Calvin email' && node.props.onChangeText);
+    const input = () =>
+      renderer.root.find((node) => node.props.accessibilityLabel === 'Calvin email' && node.props.onChangeText);
     return { renderer, input, onChangeText };
   }
 
@@ -64,9 +65,15 @@ describe('CalvinEmailInput', () => {
   it('asks only for the username', () => {
     const { input } = render();
 
-    expect(input().props.placeholder).toBe('username');
-    expect(input().props.accessibilityHint).toBe('Type the part before @calvin.edu');
+    expect(input().props.placeholder).toBe('username, e.g. jd123');
+    expect(input().props.accessibilityHint).toBe('Type the part before @calvin.edu, with its numbers');
     expect(input().props.autoCapitalize).toBe('none');
+  });
+
+  it('reminds students to include the numbers in their username', () => {
+    const { renderer } = render();
+
+    expect(renderer.root.findAll((node) => node.props.children === USERNAME_HINT).length).toBeGreaterThan(0);
   });
 
   it('passes on only the username when a whole address is pasted', () => {
