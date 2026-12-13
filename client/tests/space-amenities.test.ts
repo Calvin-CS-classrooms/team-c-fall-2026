@@ -7,6 +7,8 @@ import { spaces } from '@/data/spaces';
 const SERVER_ONLY_SPACES = [
   'North Hall 2nd Floor Offices',
   'CUBE',
+  "Common's Annex 1st Floor",
+  "Common's Annex 2nd Floor",
   'CFAC Practice Rooms',
   'Hiemenga Printer Study Area',
 ];

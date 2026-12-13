@@ -61,6 +61,10 @@ const AMENITIES_BY_SPACE: Record<string, string[]> = {
   'Commons Dining 2nd Floor': ['Dining Hall', 'Seating', 'Group Tables', 'Vegetarian'],
   'Commons Upper Crust 3rd Floor': ['Dining Hall', 'Seating', 'Group Tables'],
 
+  // Common's Annex (only in the Supabase spaces table)
+  "Common's Annex 1st Floor": ['Seating', 'Group Friendly'],
+  "Common's Annex 2nd Floor": ['Seating', 'Group Friendly'],
+
   // Business Building
   'Business Commons': ['Seating', 'Individual Seating', 'Window Seating', 'Natural Light'],
   'Business Quiet Rooms': ['Quiet', 'Study Rooms', 'Group Friendly'],
