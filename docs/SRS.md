@@ -463,18 +463,12 @@ These user stories describe the main features from the student's point of view. 
 
 ---
 
-# Current Prototype Goal
+# Current Goal
 
-The team's current goal is to create an `implementation` prototype version that implements more user stories, updates the RESTful API, and designs and implements a relational database.
+The team's current goal is to finalize an MVP that gets data from SupaBase and contains working major features fit for a technical presentation and demo.
 
-This prototype should:
+This MVP should:
 
-- Implement the Supabase database.
-- Create a relationship between the database and server.
-- Implement as many additional user stories as time allows.
-
-This prototype does not need to contain every feature described in this SRS.
-
-Features that are not completed in this version can be added or improved during later development.
+- Allow you to log in, make ratings, see real on-campus spaces, see other users' ratings, etc.
 
 This SRS can also be updated as Team C makes more decisions about the application.
