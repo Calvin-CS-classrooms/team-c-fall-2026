@@ -27,6 +27,8 @@ interface RatingDetailSheetProps {
   anonymousByDefault?: boolean;
   /** Called with the rating's new comment count. */
   onCommentCountChange?: (count: number) => void;
+  /** Only for your own ratings: asks, then deletes it. The button is hidden when omitted. */
+  onDelete?: () => void;
 }
 
 /**
@@ -42,6 +44,7 @@ export function RatingDetailSheet({
   onClose,
   onSeeAllReviews,
   onVote,
+  onDelete,
   canComment = false,
   anonymousByDefault,
   onCommentCountChange,
@@ -52,6 +55,16 @@ export function RatingDetailSheet({
         <View style={styles.body}>
           <Text style={styles.place}>{placeName}</Text>
           <ReviewCard rating={rating} author={author} minutesAgo={minutesAgo} onVote={onVote} />
+          {onDelete ? (
+            <PressableScale
+              style={styles.delete}
+              onPress={onDelete}
+              accessibilityRole="button"
+              accessibilityLabel="Delete your rating">
+              <Ionicons name="trash-outline" size={16} color={Colors.danger} />
+              <Text style={styles.deleteText}>Delete your rating</Text>
+            </PressableScale>
+          ) : null}
           <RatingComments
             key={rating.id}
             ratingId={rating.id}
@@ -93,6 +106,21 @@ const styles = StyleSheet.create({
     borderColor: Colors.maroon,
     borderRadius: 12,
     paddingVertical: 10,
+  },
+  delete: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: Colors.danger,
+    borderRadius: 12,
+    paddingVertical: 10,
+  },
+  deleteText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 14,
+    color: Colors.danger,
   },
   linkText: {
     fontFamily: Typography.semiBold,

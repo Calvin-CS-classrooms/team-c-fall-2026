@@ -126,16 +126,22 @@ where lower(l.name) = lower('Hekman Library')
   and not exists (select 1 from floors f where f."locationId" = l.id and lower(f.name) = lower('Hekman 5'));
 
 insert into floors (id, "locationId", name, "noiseLevel") overriding system value
-select (select coalesce(max(id), 0) + 1 from floors), l.id, 'Main Floor', 'social'
+select (select coalesce(max(id), 0) + 1 from floors), l.id, '1st Floor', 'social'
 from locations l
 where lower(l.name) = lower('Commons Dining Hall')
-  and not exists (select 1 from floors f where f."locationId" = l.id and lower(f.name) = lower('Main Floor'));
+  and not exists (select 1 from floors f where f."locationId" = l.id and lower(f.name) = lower('1st Floor'));
 
 insert into floors (id, "locationId", name, "noiseLevel") overriding system value
-select (select coalesce(max(id), 0) + 1 from floors), l.id, 'Grille Side', 'loud'
+select (select coalesce(max(id), 0) + 1 from floors), l.id, '2nd Floor', 'social'
 from locations l
 where lower(l.name) = lower('Commons Dining Hall')
-  and not exists (select 1 from floors f where f."locationId" = l.id and lower(f.name) = lower('Grille Side'));
+  and not exists (select 1 from floors f where f."locationId" = l.id and lower(f.name) = lower('2nd Floor'));
+
+insert into floors (id, "locationId", name, "noiseLevel") overriding system value
+select (select coalesce(max(id), 0) + 1 from floors), l.id, '3rd Floor', 'loud'
+from locations l
+where lower(l.name) = lower('Commons Dining Hall')
+  and not exists (select 1 from floors f where f."locationId" = l.id and lower(f.name) = lower('3rd Floor'));
 
 insert into floors (id, "locationId", name, "noiseLevel") overriding system value
 select (select coalesce(max(id), 0) + 1 from floors), l.id, 'First Floor Commons', 'lowBuzz'
@@ -264,20 +270,28 @@ where lower(l.name) = lower('Hekman Library')
   and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Hekman Library 5th Floor'));
 
 insert into spaces (id, "locationId", "categoryId", "floorId", name, description, "noiseLevel", "spotSuggestionId", image) overriding system value
-select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Commons Main Floor', 'Grill, deli, and international stations.', 'social', null, null
+select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Johnny''s Cave 1st Floor', 'Johnny''s Cave, on the first floor of Commons.', 'social', null, null
 from locations l
-join floors f on f."locationId" = l.id and lower(f.name) = lower('Main Floor')
+join floors f on f."locationId" = l.id and lower(f.name) = lower('1st Floor')
 join categories c on lower(c.name) = lower('Social')
 where lower(l.name) = lower('Commons Dining Hall')
-  and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Commons Main Floor'));
+  and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Johnny''s Cave 1st Floor'));
 
 insert into spaces (id, "locationId", "categoryId", "floorId", name, description, "noiseLevel", "spotSuggestionId", image) overriding system value
-select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Commons Grille Side', 'Quick bites and late-night grill favorites.', 'loud', null, null
+select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Commons Dining 2nd Floor', 'Grill, deli, and international stations.', 'social', null, null
 from locations l
-join floors f on f."locationId" = l.id and lower(f.name) = lower('Grille Side')
+join floors f on f."locationId" = l.id and lower(f.name) = lower('2nd Floor')
 join categories c on lower(c.name) = lower('Social')
 where lower(l.name) = lower('Commons Dining Hall')
-  and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Commons Grille Side'));
+  and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Commons Dining 2nd Floor'));
+
+insert into spaces (id, "locationId", "categoryId", "floorId", name, description, "noiseLevel", "spotSuggestionId", image) overriding system value
+select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Commons Upper Crust 3rd Floor', 'Upper Crust on the third floor of Commons.', 'loud', null, null
+from locations l
+join floors f on f."locationId" = l.id and lower(f.name) = lower('3rd Floor')
+join categories c on lower(c.name) = lower('Social')
+where lower(l.name) = lower('Commons Dining Hall')
+  and not exists (select 1 from spaces s where s."locationId" = l.id and lower(s.name) = lower('Commons Upper Crust 3rd Floor'));
 
 insert into spaces (id, "locationId", "categoryId", "floorId", name, description, "noiseLevel", "spotSuggestionId", image) overriding system value
 select (select coalesce(max(id), 0) + 1 from spaces), l.id, c.id, f.id, 'Business Commons', 'Open tables and window seating for individual work.', 'lowBuzz', null, null
@@ -403,8 +417,9 @@ begin
     ('Hekman Library', 'Hekman Library 3rd Floor'),
     ('Hekman Library', 'Hekman Library 4th Floor'),
     ('Hekman Library', 'Hekman Library 5th Floor'),
-    ('Commons Dining Hall', 'Commons Main Floor'),
-    ('Commons Dining Hall', 'Commons Grille Side'),
+    ('Commons Dining Hall', 'Johnny''s Cave 1st Floor'),
+    ('Commons Dining Hall', 'Commons Dining 2nd Floor'),
+    ('Commons Dining Hall', 'Commons Upper Crust 3rd Floor'),
     ('Business Building', 'Business Commons'),
     ('Business Building', 'Business Quiet Rooms'),
     ('North Hall', 'North Classroom Wing'),
