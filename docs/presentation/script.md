@@ -1,8 +1,8 @@
 # Calvin Ratings – Final Presentation Script
 
-About 12½ minutes of talk plus questions. The same text is in each slide's speaker notes. The full demo walkthrough is in [demo-script.md](demo-script.md).
+About 12 minutes of talk plus 3 minutes of questions. The same text is in each slide's speaker notes. The full demo walkthrough is in [demo-script.md](demo-script.md).
 
-Before rehearsing, fill in the names for **MC**, **Presenter A** (vision and design), **Presenter B** (demo narration), **Demo operator** (drives the phone) and **Presenter C** (assessment), and the number of usability testers on slide 9.
+Before rehearsing, fill in the names for **MC**, **Presenter A** (vision and design), **Presenter B** (demo narration), **Demo operator** (drives the phone) and **Presenter C** (assessment).
 
 ## Slide 1: Cover
 
@@ -70,28 +70,29 @@ Let's see it working. Over to [Presenter B] and [Demo operator].
 
 ## Slide 8: Live demo
 
-*Presenter B narrates · Demo operator drives the phone · about 4:30*
+*Presenter B narrates · Demo operator drives the phone · about 4:00*
 
-Follow docs/presentation/demo-script.md: it has every tap and line for these 8 steps, plus the setup checklist.
+Follow docs/presentation/demo-script.md: it has every tap and line, and the setup checklist. The steps follow our usability test tasks, and at each one we point out what we fixed after testing.
 
-1. Sign up: type only the username, Supabase emails a code, confirm. (Fallback: log in with the demo account.)
-2. Home: ? walkthrough, Now Open / Quiet Spots filters, location banner, Live Activity Feed pop-up, New Spot Suggestions.
-3. Ask Calvin: "quiet study spot near the library", then "something quieter".
-4. Explore search, filters and sort; Map and library floor plans; Hekman Library page with hours, overall rating, spaces by floor, See reviews.
-5. + → Rate a space: stars, crowd slider (10% steps), noise, title, tip, visit time, post anonymously → green check.
-6. Like another student's rating and post a comment.
-7. Profile: score card, edit then delete your rating, Preferences.
-8. Bookmark a space and find it under Pinned Favorite Spots; + → Suggest a new space; vote Helpful on a suggestion.
+1. Log in with the demo account. Point out the username hint.
+2. ? walkthrough, then Ask Calvin "quiet study spot near the library" and tap a pick: it opens the building.
+3. Hekman Library: open now, hours, overall rating, bookmark a space, See reviews.
+4. Live feed: open the newest rating, like it, See all reviews.
+5. + → Rate a space: crowd slider, noise, stars, title, post anonymously → green check.
+6. Profile: the bookmarked space under Pinned Favorite Spots; edit, then delete the rating.
+7. + → Suggest a new space, then vote Helpful on another suggestion.
+
+Transition to the next slide: "That's Calvin Ratings. You heard 'in testing' a few times, so let's look at what our testers struggled with and what we changed."
 
 If something stalls: say "the campus Wi-Fi is taking a moment", go to the next step, and come back.
 
 ## Slide 9: Usability testing
 
-*Presenter B · 0:45*
+*Presenter B · 0:50*
 
-We tested the app with [number] Calvin students, using a script of tasks: find a quiet spot, read reviews, rate a space, save a favorite and suggest a space.
+We tested the app with Calvin students. They signed up, found places, rated spaces, saved favorites and suggested a space, thinking out loud as they went. Overall they found it fluid and familiar, and most of what they hit was about convenience.
 
-Here's what tripped them up, and what we changed. They expected plus to add a spot, so it now offers both. They weren't sure a rating went through, so we added the green check. The keyboard covered what they were typing, so the field now stays in view. The slider was too sensitive, so we made the steps bigger. And they missed the live feed, so we added the walkthrough.
+Here's what tripped them up, and what we changed. The keyboard covered the login fields, so the field now stays in view. They tapped a Spot Finder answer and nothing happened, so each pick now opens its building. The crowd slider was hard to adjust, so we made the steps bigger. They couldn't find where to suggest a space, and a bug blocked the form, so plus now offers it and the form works. Rating felt superficial, so ratings now have titles, tips and visit times, and students can reply. And they didn't know what the tab buttons and the live feed were, so we added the walkthrough.
 
 Over to [Presenter C].
 
