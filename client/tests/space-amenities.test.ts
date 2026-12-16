@@ -9,6 +9,9 @@ const SERVER_ONLY_SPACES = [
   'CUBE',
   "Common's Annex 1st Floor",
   "Common's Annex 2nd Floor",
+  'Science Building 1st Floor',
+  'Science Building 2nd Floor',
+  'Science Building 3rd Floor',
   'CFAC Practice Rooms',
   'Hiemenga Printer Study Area',
 ];
