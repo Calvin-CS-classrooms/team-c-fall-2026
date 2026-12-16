@@ -12,6 +12,7 @@ import { ProfileCard } from '@/components/profile-card';
 import { RatingSheetHost } from '@/components/rating-sheet-host';
 import { RatingHistoryRow } from '@/components/rating-history-row';
 import { SettingToggleRow } from '@/components/setting-toggle-row';
+import { SuggestionHistoryRow } from '@/components/suggestion-history-row';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useAppData } from '@/context/app-context';
@@ -43,6 +44,8 @@ export function ProfileScreen() {
     voteOnRating,
     deleteRating,
     editRating,
+    suggestions,
+    deleteSuggestion,
   } = useAppData();
   const router = useRouter();
   // The rating whose comments are open, or null.
@@ -60,6 +63,18 @@ export function ProfileScreen() {
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     [ratings, account?.id],
   );
+  // The spaces the student suggested, newest first.
+  const mySuggestions = useMemo(
+    () =>
+      account
+        ? suggestions
+            .filter((suggestion) => suggestion.userId === account.id)
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        : [],
+    [suggestions, account],
+  );
+  const buildingName = (locationId: number) =>
+    locations.find((location) => location.id === locationId)?.name ?? 'Campus';
   // "Hekman Library 3rd Floor · Hekman Library"
   const placeName = (spaceId: number) => {
     const space = spaces.find((candidate) => candidate.id === spaceId);
@@ -179,6 +194,25 @@ export function ProfileScreen() {
               ))}
               {myRatings.length === 0 ? (
                 <Text style={styles.emptyText}>No ratings yet. Tap + to rate a space.</Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {account ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Your Suggestions</Text>
+            <View style={styles.historyList}>
+              {mySuggestions.map((suggestion) => (
+                <SuggestionHistoryRow
+                  key={suggestion.id}
+                  suggestion={suggestion}
+                  buildingName={buildingName(suggestion.locationId)}
+                  onDelete={() => deleteSuggestion(suggestion.id)}
+                />
+              ))}
+              {mySuggestions.length === 0 ? (
+                <Text style={styles.emptyText}>No suggestions yet. Tap + to suggest a new space.</Text>
               ) : null}
             </View>
           </View>

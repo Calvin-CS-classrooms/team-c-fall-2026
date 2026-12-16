@@ -21,6 +21,7 @@ import {
   createSpotSuggestion,
   deleteFavorite,
   deleteRating as deleteServerRating,
+  deleteSpotSuggestion,
   fetchFavorites,
   fetchMyRatingVotes,
   fetchRatings,
@@ -101,6 +102,8 @@ interface AppContextValue {
   suggestionVotes: SuggestionVote[];
   submitSuggestion: (input: NewSuggestionInput) => string | null;
   voteOnSuggestion: (id: number, vote: 1 | -1) => void;
+  /** Deletes one of your own suggestions. */
+  deleteSuggestion: (id: number) => void;
   favorites: Favorites[];
   toggleFavorite: (space: Space) => void;
   removeFavorite: (spaceId: number) => void;
@@ -544,13 +547,20 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
           name,
           description: input.description.trim(),
           type: 'addition',
-        }).catch((error) => {
-          // Revert the optimistic add and tell the user.
-          setSuggestions((prev) => prev.filter((entry) => entry.id !== suggestion.id));
-          setSuccessNotice(null);
-          setServerError('Your suggestion could not be saved. Please try again.');
-          console.warn('Failed to sync suggestion to server:', error);
-        });
+        })
+          .then((saved) => {
+            // Use the server's id, so the suggestion can be deleted later.
+            if (saved && typeof saved.id === 'number') {
+              setSuggestions((prev) => prev.map((entry) => (entry.id === suggestion.id ? { ...entry, id: saved.id } : entry)));
+            }
+          })
+          .catch((error) => {
+            // Revert the optimistic add and tell the user.
+            setSuggestions((prev) => prev.filter((entry) => entry.id !== suggestion.id));
+            setSuccessNotice(null);
+            setServerError('Your suggestion could not be saved. Please try again.');
+            console.warn('Failed to sync suggestion to server:', error);
+          });
       }
 
       return null;
@@ -575,6 +585,28 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       });
     },
     [account],
+  );
+
+  const deleteSuggestion = useCallback(
+    (id: number) => {
+      if (!account) return;
+      const removed = suggestions.find((entry) => entry.id === id && entry.userId === account.id);
+      if (!removed) return;
+      setSuggestions((prev) => prev.filter((entry) => entry.id !== id));
+      setSuggestionVotes((prev) => prev.filter((v) => v.suggestionId !== id));
+
+      if (serverAvailable) {
+        deleteSpotSuggestion(id).catch((error) => {
+          // Revert the optimistic delete and tell the user.
+          setSuggestions((prev) =>
+            [...prev, removed].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+          );
+          setServerError('Your suggestion could not be deleted. Please try again.');
+          console.warn('Failed to sync suggestion deletion to server:', error);
+        });
+      }
+    },
+    [account, suggestions, serverAvailable],
   );
 
   // Spaces with their rating, crowd level, and noise kept in step with ratings
@@ -701,6 +733,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       suggestionVotes,
       submitSuggestion,
       voteOnSuggestion,
+      deleteSuggestion,
       favorites,
       toggleFavorite,
       removeFavorite,
@@ -735,6 +768,7 @@ export function AppProvider({ children, serverAvailable = false }: PropsWithChil
       suggestionVotes,
       submitSuggestion,
       voteOnSuggestion,
+      deleteSuggestion,
       favorites,
       toggleFavorite,
       removeFavorite,

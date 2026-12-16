@@ -27,6 +27,7 @@ jest.mock('@/services/campus-api', () => ({
   createFavorite: jest.fn(),
   deleteFavorite: jest.fn(),
   createSpotSuggestion: jest.fn(),
+  deleteSpotSuggestion: jest.fn(),
   updateUser: jest.fn(),
 }));
 
@@ -38,6 +39,7 @@ const api = jest.requireMock('@/services/campus-api') as {
   createFavorite: jest.Mock;
   deleteFavorite: jest.Mock;
   createSpotSuggestion: jest.Mock;
+  deleteSpotSuggestion: jest.Mock;
   updateUser: jest.Mock;
 };
 
@@ -83,6 +85,8 @@ function ContextProbe() {
           })
         }
       />
+      <Text testID="newest-suggestion-id">{String(data.suggestions[0]?.id)}</Text>
+      <Pressable testID="delete-newest-suggestion" onPress={() => data.deleteSuggestion(data.suggestions[0].id)} />
       <Pressable testID="toggle-anonymous" onPress={() => data.toggleSetting('anonymousMode')} />
       <Pressable testID="clear-error" onPress={data.clearServerError} />
     </>
@@ -218,6 +222,45 @@ describe('optimistic updates with revert', () => {
     expect(getNode(view, 'suggestion-count').props.children).toBe(before);
     expect(getNode(view, 'server-error').props.children).toBe(
       'Your suggestion could not be saved. Please try again.',
+    );
+  });
+
+  it('deletes your suggestion using the id the server gave it', async () => {
+    api.createSpotSuggestion.mockResolvedValue({ id: 500 });
+    api.deleteSpotSuggestion.mockResolvedValue(undefined);
+    const view = renderContext();
+    await logInAs(view);
+    const before = Number(getNode(view, 'suggestion-count').props.children);
+
+    act(() => getNode(view, 'submit-suggestion').props.onPress());
+    await flush();
+    expect(getNode(view, 'newest-suggestion-id').props.children).toBe('500');
+
+    act(() => getNode(view, 'delete-newest-suggestion').props.onPress());
+    await flush();
+
+    expect(api.deleteSpotSuggestion).toHaveBeenCalledWith(500);
+    expect(getNode(view, 'suggestion-count').props.children).toBe(before);
+    expect(getNode(view, 'server-error').props.children).toBe('none');
+  });
+
+  it('restores a deleted suggestion when the server rejects it', async () => {
+    api.createSpotSuggestion.mockResolvedValue({ id: 501 });
+    api.deleteSpotSuggestion.mockRejectedValue(new Error('API returned 500'));
+    const view = renderContext();
+    await logInAs(view);
+
+    act(() => getNode(view, 'submit-suggestion').props.onPress());
+    await flush();
+    const after = Number(getNode(view, 'suggestion-count').props.children);
+
+    act(() => getNode(view, 'delete-newest-suggestion').props.onPress());
+    expect(getNode(view, 'suggestion-count').props.children).toBe(after - 1);
+    await flush();
+
+    expect(getNode(view, 'suggestion-count').props.children).toBe(after);
+    expect(getNode(view, 'server-error').props.children).toBe(
+      'Your suggestion could not be deleted. Please try again.',
     );
   });
 

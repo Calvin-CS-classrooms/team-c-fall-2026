@@ -385,6 +385,19 @@ async function getAllSpotSuggestions() {
   return data;
 }
 
+/** One spot suggestion, or null. */
+async function getSpotSuggestionById(id) {
+  const { data, error } = await supabase.from("spotSuggestions").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Deletes a spot suggestion. Its votes go with it. */
+async function deleteSpotSuggestion(id) {
+  const { error } = await supabase.from("spotSuggestions").delete().eq("id", id);
+  if (error) throw error;
+}
+
 // --- Rating comments -------------------------------------------------------
 
 /** A rating's comments that haven't been deleted, oldest first. */
@@ -502,6 +515,8 @@ module.exports = {
   createSpotSuggestion,
   upsertRatingVote,
   getAllSpotSuggestions,
+  getSpotSuggestionById,
+  deleteSpotSuggestion,
   getCommentsByRatingId,
   getCommentById,
   createComment,
