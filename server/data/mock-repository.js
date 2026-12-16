@@ -335,6 +335,17 @@ async function getAllSpotSuggestions() {
   return [...suggestions].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 }
 
+async function getSpotSuggestionById(id) {
+  await delay();
+  return suggestions.find((s) => sameId(s.id, id)) ?? null;
+}
+
+async function deleteSpotSuggestion(id) {
+  await delay();
+  const index = suggestions.findIndex((s) => sameId(s.id, id));
+  if (index !== -1) suggestions.splice(index, 1);
+}
+
 // --- Rating comments (mock) ------------------------------------------------
 
 const comments = [];
@@ -444,6 +455,8 @@ module.exports = {
   createSpotSuggestion,
   upsertRatingVote,
   getAllSpotSuggestions,
+  getSpotSuggestionById,
+  deleteSpotSuggestion,
   getCommentsByRatingId,
   getCommentById,
   createComment,

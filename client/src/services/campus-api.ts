@@ -168,6 +168,11 @@ export function deleteFavorite(userId: number, spaceId: number): Promise<void> {
 export type NewSpotSuggestionInput = Pick<SpotSuggestion, 'locationId' | 'name' | 'description' | 'type'>;
 
 /** Saves a spot suggestion from the logged-in student via POST /api/suggestions. */
+/** Deletes one of the signed-in student's own spot suggestions. */
+export function deleteSpotSuggestion(id: number): Promise<void> {
+  return authFetchJson<void>(`/api/suggestions/${id}`, { method: 'DELETE' });
+}
+
 export function createSpotSuggestion(suggestion: NewSpotSuggestionInput): Promise<SpotSuggestion> {
   return authFetchJson<SpotSuggestion>('/api/suggestions', {
     method: 'POST',

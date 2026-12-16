@@ -28,6 +28,7 @@ describe("without a token", () => {
     ["POST /api/favorites", (r) => r.post("/api/favorites").send({ spaceId: 6 })],
     ["DELETE /api/favorites/1/6", (r) => r.delete("/api/favorites/1/6")],
     ["POST /api/suggestions", (r) => r.post("/api/suggestions").send({ locationId: 1, name: "Nook", type: "addition" })],
+    ["DELETE /api/suggestions/1", (r) => r.delete("/api/suggestions/1")],
     ["PATCH /api/users/1", (r) => r.patch("/api/users/1").send({ allowsNotifications: true })],
   ])("%s returns 401", async (_label, send) => {
     const response = await send(request(app));
@@ -391,6 +392,41 @@ describe("suggestions", () => {
     const response = await request(app).post("/api/suggestions").set("Authorization", alice.auth).send(body);
 
     expect(response.statusCode).toBe(400);
+  });
+
+  test("DELETE removes your own suggestion", async () => {
+    const created = await request(app)
+      .post("/api/suggestions")
+      .set("Authorization", alice.auth)
+      .send({ locationId: 1, name: "Stairwell bench", type: "addition" });
+
+    const response = await request(app).delete(`/api/suggestions/${created.body.id}`).set("Authorization", alice.auth);
+
+    expect(response.statusCode).toBe(204);
+    const all = await request(app).get("/api/suggestions");
+    expect(all.body.map((s) => s.id)).not.toContain(created.body.id);
+  });
+
+  test("DELETE returns 403 for someone else's suggestion and keeps it", async () => {
+    const created = await request(app)
+      .post("/api/suggestions")
+      .set("Authorization", alice.auth)
+      .send({ locationId: 1, name: "Corner table", type: "addition" });
+
+    const response = await request(app).delete(`/api/suggestions/${created.body.id}`).set("Authorization", bob.auth);
+
+    expect(response.statusCode).toBe(403);
+    const all = await request(app).get("/api/suggestions");
+    expect(all.body.map((s) => s.id)).toContain(created.body.id);
+  });
+
+  test.each([
+    ["an unknown suggestion", "99999", 404],
+    ["a bad id", "abc", 400],
+  ])("DELETE returns the right error for %s", async (_label, id, status) => {
+    const response = await request(app).delete(`/api/suggestions/${id}`).set("Authorization", alice.auth);
+
+    expect(response.statusCode).toBe(status);
   });
 
 });

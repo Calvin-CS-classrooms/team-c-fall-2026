@@ -9,6 +9,7 @@ import { AppHeader } from '@/components/app-header';
 import { Chip } from '@/components/chip';
 import { KeyboardAwareScroll } from '@/components/keyboard-aware-scroll';
 import { PressableScale } from '@/components/pressable-scale';
+import { DeleteSuggestionButton } from '@/components/suggestion-history-row';
 import { TextField } from '@/components/text-field';
 import { Colors } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -138,7 +139,7 @@ export function SuggestionsScreen() {
  * helpful voting. Users cannot vote on their own suggestion.
  */
 function SuggestionCard({ suggestion }: { suggestion: SpotSuggestion }) {
-  const { account, voteOnSuggestion, suggestionVotes } = useAppData();
+  const { account, voteOnSuggestion, suggestionVotes, deleteSuggestion } = useAppData();
   const myVote = account ? suggestionVotes.find((v) => v.suggestionId === suggestion.id && v.userId === account.id)?.vote : undefined;
   const isOwn = Boolean(account) && suggestion.userId === account?.id;
   const canVote = Boolean(account) && !isOwn;
@@ -148,6 +149,7 @@ function SuggestionCard({ suggestion }: { suggestion: SpotSuggestion }) {
       <View style={styles.suggestionHeader}>
         <Text style={styles.suggestionName}>{suggestion.name}</Text>
         <Text style={styles.scoreText}>{suggestion.numUpvotes} votes</Text>
+        {isOwn ? <DeleteSuggestionButton suggestion={suggestion} onDelete={() => deleteSuggestion(suggestion.id)} /> : null}
       </View>
       {suggestion.description ? <Text style={styles.bodyText}>{suggestion.description}</Text> : null}
 

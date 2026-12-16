@@ -369,6 +369,16 @@ async function getSpotSuggestions() {
   return repository.getAllSpotSuggestions();
 }
 
+/** Deletes your own spot suggestion, or throws 404 / 403. */
+async function deleteSpotSuggestion(suggestionId, userId) {
+  const suggestion = await repository.getSpotSuggestionById(suggestionId);
+  if (!suggestion) throw new AppError(404, "Suggestion not found");
+  if (String(suggestion.userId) !== String(userId)) {
+    throw new AppError(403, "You can only delete your own suggestions.");
+  }
+  await repository.deleteSpotSuggestion(suggestionId);
+}
+
 // --- Rating comments -------------------------------------------------------
 
 const MAX_COMMENT_LENGTH = 500;
@@ -517,6 +527,7 @@ module.exports = {
   deleteFavorite,
   createSpotSuggestion,
   getSpotSuggestions,
+  deleteSpotSuggestion,
   getComments,
   addComment,
   editComment,

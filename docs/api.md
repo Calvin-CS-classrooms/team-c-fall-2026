@@ -298,6 +298,8 @@ These validation rules are covered by automated REST endpoint tests in `server/t
 
 A successful request returns `201` with the saved suggestion; invalid input returns `400`.
 
+`DELETE /suggestions/:id` deletes one of the logged-in student's own suggestions, along with its votes. It returns `204`, or `403` for someone else's suggestion and `404` if there's no such suggestion.
+
 ## Users
 
 | Endpoint | Body | Returns |

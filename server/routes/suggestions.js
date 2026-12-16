@@ -1,8 +1,9 @@
 const express = require("express");
 const router = express.Router();
-const { createSpotSuggestion, getSpotSuggestions } = require("../services/campus-service");
+const { createSpotSuggestion, getSpotSuggestions, deleteSpotSuggestion } = require("../services/campus-service");
 const { parsePositiveInteger } = require("../utils/rating-validation");
 const { requireAuth } = require("../middleware/require-auth");
+const { sendError } = require("../utils/send-error");
 
 const SUGGESTION_TYPES = ["addition", "removal"];
 
@@ -48,6 +49,20 @@ router.post("/", requireAuth, async (req, res) => {
     res.status(201).json(suggestion);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete one of your own suggestions.
+router.delete("/:id", requireAuth, async (req, res) => {
+  const id = parsePositiveInteger(req.params.id);
+  if (id === null) {
+    return res.status(400).json({ error: "id must be a positive integer" });
+  }
+  try {
+    await deleteSpotSuggestion(id, req.user.id);
+    res.status(204).end();
+  } catch (err) {
+    sendError(res, err, "Your suggestion could not be deleted. Please try again.");
   }
 });
 
